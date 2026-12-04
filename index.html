@@ -33,6 +33,10 @@
           <button type="button" class="lang-btn" data-lang="en">EN</button>
         </div>
 
+        <button type="button" id="btnLeaderboard" class="btn btn-leaderboard">
+          <svg class="btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+          <span data-i18n="leaderboard">排行榜</span>
+        </button>
         <button type="button" id="btnExportPng" class="btn btn-primary">
           <svg class="btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
           <span data-i18n="exportPng">导出图片</span>
@@ -283,6 +287,62 @@
       <div class="modal-footer">
         <button type="button" id="btnCancelExport" class="btn btn-secondary" data-i18n="cancel">取消</button>
         <button type="button" id="btnDownloadPng" class="btn btn-primary" data-i18n="exportDownload">下载 PNG 图片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboardModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card lb-modal-card">
+      <div class="modal-header">
+        <div class="lb-header-title-wrap">
+          <h2 id="lbModalTitle" class="modal-title" data-i18n="leaderboardTitle">全日本足迹排行榜</h2>
+          <span id="lbTotalPlayers" class="lb-total-badge hidden"></span>
+        </div>
+        <button type="button" id="btnCloseLbModal" class="popover-close">×</button>
+      </div>
+      <div class="modal-body lb-modal-body">
+        <!-- Submit / Update Score Card -->
+        <div class="lb-submit-card">
+          <div class="lb-my-score-row">
+            <span class="lb-my-score-label" data-i18n="leaderboardMyScore">当前成绩</span>
+            <span id="lbMyScoreValue" class="lb-my-score-value">0 分 · 0 个</span>
+          </div>
+          <div class="lb-submit-form">
+            <input
+              id="lbNameInput"
+              type="text"
+              class="form-input lb-name-input"
+              maxlength="16"
+              placeholder="输入你的昵称（1–16字）"
+            />
+            <button type="button" id="btnLbSubmit" class="btn btn-primary lb-submit-btn">上传成绩</button>
+          </div>
+          <div id="lbSubmitFeedback" class="lb-feedback hidden"></div>
+          <div id="lbMyRankBanner" class="lb-my-rank-banner hidden"></div>
+        </div>
+
+        <!-- Leaderboard List Header -->
+        <div class="lb-list-toolbar">
+          <span class="lb-list-subtitle">Top 50</span>
+          <button type="button" id="btnLbRefresh" class="btn btn-secondary lb-refresh-btn" data-i18n="leaderboardRefresh">刷新</button>
+        </div>
+
+        <!-- Leaderboard Table / State -->
+        <div id="lbListWrap" class="lb-list-wrap">
+          <div id="lbStatusBox" class="lb-status-box hidden"></div>
+          <table id="lbTable" class="lb-table hidden">
+            <thead>
+              <tr>
+                <th class="lb-col-rank" data-i18n="leaderboardColRank">排名</th>
+                <th class="lb-col-name" data-i18n="leaderboardColName">昵称</th>
+                <th class="lb-col-visited" data-i18n="leaderboardColVisited">已标注</th>
+                <th class="lb-col-score" data-i18n="leaderboardColScore">总分</th>
+              </tr>
+            </thead>
+            <tbody id="lbTableBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>

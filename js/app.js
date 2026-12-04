@@ -3,6 +3,7 @@ import { JapanMap } from "./map.js";
 import { buildExportJsonPayload, parseImportedJson, renderShareCardPng } from "./export.js";
 
 const STORAGE_KEY = "japan_city_map_state_v1";
+const LB_STORAGE_KEY = "japan_city_map_lb_v1";
 
 class App {
   constructor() {
@@ -25,9 +26,13 @@ class App {
     this.munisByPref = new Map();
     this.map = null;
     this.lastExportBlob = null;
+    this.lbMeta = { clientId: "", nickname: "", submitted: false };
+    this.lbData = null;
+    this.lbSubmitting = false;
 
     this._cacheDom();
     this._loadState();
+    this._loadLbMeta();
     this._bindEvents();
     this._init();
   }
@@ -37,6 +42,7 @@ class App {
       appNameLabel: document.getElementById("appNameLabel"),
       mapTitleInput: document.getElementById("mapTitleInput"),
       langButtons: Array.from(document.querySelectorAll(".lang-btn")),
+      btnLeaderboard: document.getElementById("btnLeaderboard"),
       btnExportPng: document.getElementById("btnExportPng"),
       btnExportJson: document.getElementById("btnExportJson"),
       btnImportJson: document.getElementById("btnImportJson"),
@@ -117,6 +123,19 @@ class App {
       exportPreviewImg: document.getElementById("exportPreviewImg"),
       btnCancelExport: document.getElementById("btnCancelExport"),
       btnDownloadPng: document.getElementById("btnDownloadPng"),
+
+      leaderboardModal: document.getElementById("leaderboardModal"),
+      btnCloseLbModal: document.getElementById("btnCloseLbModal"),
+      lbTotalPlayers: document.getElementById("lbTotalPlayers"),
+      lbMyScoreValue: document.getElementById("lbMyScoreValue"),
+      lbNameInput: document.getElementById("lbNameInput"),
+      btnLbSubmit: document.getElementById("btnLbSubmit"),
+      lbSubmitFeedback: document.getElementById("lbSubmitFeedback"),
+      lbMyRankBanner: document.getElementById("lbMyRankBanner"),
+      btnLbRefresh: document.getElementById("btnLbRefresh"),
+      lbStatusBox: document.getElementById("lbStatusBox"),
+      lbTable: document.getElementById("lbTable"),
+      lbTableBody: document.getElementById("lbTableBody"),
 
       toast: document.getElementById("toast"),
     };
@@ -269,6 +288,21 @@ class App {
     // PNG Export Modal
     this.els.btnExportPng.addEventListener("click", () => this._openExportModal());
 
+    // Leaderboard Modal
+    this.els.btnLeaderboard.addEventListener("click", () => this._openLeaderboardModal());
+    this.els.btnCloseLbModal.addEventListener("click", () => this._closeLeaderboardModal());
+    this.els.leaderboardModal.addEventListener("click", (e) => {
+      if (e.target === this.els.leaderboardModal) this._closeLeaderboardModal();
+    });
+    this.els.btnLbSubmit.addEventListener("click", () => this._submitLeaderboard());
+    this.els.btnLbRefresh.addEventListener("click", () => this._fetchLeaderboard(true));
+    this.els.lbNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this._submitLeaderboard();
+      }
+    });
+
     // Sidebar Tabs & HUD shortcut
     this.els.btnTabPrefs.addEventListener("click", () => this._setSidebarTab("prefs"));
     this.els.btnTabMarked.addEventListener("click", () => this._setSidebarTab("marked"));
@@ -290,6 +324,7 @@ class App {
       if (e.key === "Escape") {
         this._closePopover();
         this._closeExportModal();
+        this._closeLeaderboardModal();
         return;
       }
       if (/^[0-5]$/.test(e.key)) {
@@ -339,6 +374,8 @@ class App {
     this.els.exportScopeLabel.textContent = dict.exportScopeLabel;
     this.els.exportScopeFullLabel.textContent = dict.exportScopeFull;
     this.els.exportScopeCurrentLabel.textContent = dict.exportScopeCurrent;
+    this.els.lbNameInput.placeholder = dict.leaderboardNamePlaceholder;
+    this._updateLbSubmitButtonText();
 
     for (const el of document.querySelectorAll("[data-i18n]")) {
       const key = el.dataset.i18n;
@@ -353,6 +390,10 @@ class App {
     this.map?.updatePrefLabels(this.lang);
     if (this.selectedMuniId && !this.els.levelPopover.classList.contains("hidden")) {
       this._renderPopoverContent(this.selectedMuniId);
+    }
+    if (!this.els.leaderboardModal.classList.contains("hidden")) {
+      this._updateLbMyScoreSummary();
+      if (this.lbData) this._renderLeaderboardData(this.lbData);
     }
   }
 
@@ -987,6 +1028,267 @@ class App {
     a.download = `japan-city-map-${new Date().toISOString().slice(0, 10)}.png`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  _loadLbMeta() {
+    try {
+      const raw = localStorage.getItem(LB_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (typeof parsed.clientId === "string") this.lbMeta.clientId = parsed.clientId;
+          if (typeof parsed.nickname === "string") this.lbMeta.nickname = parsed.nickname;
+          if (typeof parsed.submitted === "boolean") this.lbMeta.submitted = parsed.submitted;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    if (!this.lbMeta.clientId) {
+      const rand =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().replace(/-/g, "")
+          : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 14)}`;
+      this.lbMeta.clientId = `u_${rand}`;
+      this._saveLbMeta();
+    }
+  }
+
+  _saveLbMeta() {
+    try {
+      localStorage.setItem(LB_STORAGE_KEY, JSON.stringify(this.lbMeta));
+    } catch {
+      // ignore
+    }
+  }
+
+  _updateLbSubmitButtonText() {
+    const dict = this._t();
+    if (this.lbSubmitting) {
+      this.els.btnLbSubmit.textContent = dict.leaderboardSubmitting;
+    } else {
+      this.els.btnLbSubmit.textContent = this.lbMeta.submitted
+        ? dict.leaderboardUpdate
+        : dict.leaderboardSubmit;
+    }
+  }
+
+  _updateLbMyScoreSummary() {
+    const dict = this._t();
+    const stats = this._computeStats();
+    const countSuffix = dict.countUnit ? ` ${dict.countUnit}` : ` ${dict.municipalitiesUnit}`;
+    this.els.lbMyScoreValue.textContent = `${stats.totalScore} ${dict.scoreUnit} · ${stats.visitedCount}${countSuffix}`;
+  }
+
+  _setLbFeedback(msg, isInfo = false) {
+    if (!msg) {
+      this.els.lbSubmitFeedback.classList.add("hidden");
+      this.els.lbSubmitFeedback.textContent = "";
+      return;
+    }
+    this.els.lbSubmitFeedback.textContent = msg;
+    this.els.lbSubmitFeedback.classList.toggle("is-info", isInfo);
+    this.els.lbSubmitFeedback.classList.remove("hidden");
+  }
+
+  _openLeaderboardModal() {
+    if (!this.data) return;
+    this._closePopover();
+    this._setLbFeedback("");
+    this._updateLbMyScoreSummary();
+    this._updateLbSubmitButtonText();
+    if (this.lbMeta.nickname && !this.els.lbNameInput.value) {
+      this.els.lbNameInput.value = this.lbMeta.nickname;
+    }
+    this.els.leaderboardModal.classList.remove("hidden");
+    this._fetchLeaderboard(false);
+  }
+
+  _closeLeaderboardModal() {
+    this.els.leaderboardModal.classList.add("hidden");
+  }
+
+  async _fetchLeaderboard(fresh = false) {
+    const dict = this._t();
+    this.els.lbStatusBox.textContent = dict.leaderboardLoading;
+    this.els.lbStatusBox.classList.remove("hidden");
+    this.els.lbTable.classList.add("hidden");
+
+    try {
+      const params = new URLSearchParams({ limit: "50" });
+      if (this.lbMeta.submitted && this.lbMeta.clientId) {
+        params.set("clientId", this.lbMeta.clientId);
+      }
+      if (fresh) params.set("fresh", "1");
+
+      const resp = await fetch(`/api/leaderboard?${params.toString()}`);
+      if (resp.status === 404 || resp.status === 503) {
+        this.lbData = null;
+        this.els.lbTotalPlayers.classList.add("hidden");
+        this.els.lbMyRankBanner.classList.add("hidden");
+        this.els.lbStatusBox.textContent = dict.leaderboardErrOffline;
+        this.els.lbStatusBox.classList.remove("hidden");
+        this.els.lbTable.classList.add("hidden");
+        return;
+      }
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      this.lbData = data;
+      this._renderLeaderboardData(data);
+    } catch {
+      this.lbData = null;
+      this.els.lbStatusBox.textContent = dict.leaderboardErrGeneric;
+      this.els.lbStatusBox.classList.remove("hidden");
+      this.els.lbTable.classList.add("hidden");
+    }
+  }
+
+  _renderLeaderboardData(data) {
+    const dict = this._t();
+    const total = Number(data?.totalPlayers) || 0;
+    const entries = Array.isArray(data?.entries) ? data.entries : [];
+
+    if (total > 0) {
+      this.els.lbTotalPlayers.textContent = dict.leaderboardTotalPlayers.replace(
+        "{count}",
+        String(total)
+      );
+      this.els.lbTotalPlayers.classList.remove("hidden");
+    } else {
+      this.els.lbTotalPlayers.classList.add("hidden");
+    }
+
+    if (data?.me && data.me.rank) {
+      this.els.lbMyRankBanner.textContent = dict.leaderboardMyRank
+        .replace("{rank}", String(data.me.rank))
+        .replace("{pct}", String(data.me.percentile ?? 100));
+      this.els.lbMyRankBanner.classList.remove("hidden");
+    } else {
+      this.els.lbMyRankBanner.classList.add("hidden");
+    }
+
+    if (entries.length === 0) {
+      this.els.lbStatusBox.textContent = dict.leaderboardEmpty;
+      this.els.lbStatusBox.classList.remove("hidden");
+      this.els.lbTable.classList.add("hidden");
+      return;
+    }
+
+    this.els.lbStatusBox.classList.add("hidden");
+    this.els.lbTable.classList.remove("hidden");
+
+    const frag = document.createDocumentFragment();
+    for (const row of entries) {
+      const tr = document.createElement("tr");
+      if (row.isMe) tr.classList.add("is-me");
+
+      const tdRank = document.createElement("td");
+      tdRank.className = "lb-col-rank";
+      const badge = document.createElement("span");
+      badge.className = "lb-rank-badge";
+      if (row.rank <= 3) badge.classList.add(`rank-${row.rank}`);
+      badge.textContent = String(row.rank);
+      tdRank.appendChild(badge);
+
+      const tdName = document.createElement("td");
+      const nameWrap = document.createElement("div");
+      nameWrap.className = "lb-name-cell";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = row.name;
+      nameWrap.appendChild(nameSpan);
+      if (row.isMe) {
+        const pill = document.createElement("span");
+        pill.className = "lb-me-pill";
+        pill.textContent = dict.leaderboardMeTag;
+        nameWrap.appendChild(pill);
+      }
+      tdName.appendChild(nameWrap);
+
+      const tdVisited = document.createElement("td");
+      tdVisited.className = "lb-col-visited";
+      tdVisited.textContent = String(row.visited);
+
+      const tdScore = document.createElement("td");
+      tdScore.className = "lb-col-score";
+      tdScore.textContent = `${row.score} ${dict.scoreUnit}`;
+
+      tr.append(tdRank, tdName, tdVisited, tdScore);
+      frag.appendChild(tr);
+    }
+
+    this.els.lbTableBody.replaceChildren(frag);
+  }
+
+  async _submitLeaderboard() {
+    if (this.lbSubmitting || !this.data) return;
+    const dict = this._t();
+    this._setLbFeedback("");
+
+    const stats = this._computeStats();
+    if (stats.totalScore <= 0 || stats.visitedCount <= 0) {
+      this._setLbFeedback(dict.leaderboardErrZero);
+      return;
+    }
+
+    const name = this.els.lbNameInput.value.trim().slice(0, 16);
+    if (!name) {
+      this._setLbFeedback(dict.leaderboardErrName);
+      this.els.lbNameInput.focus();
+      return;
+    }
+
+    this.lbSubmitting = true;
+    this.els.btnLbSubmit.disabled = true;
+    this._updateLbSubmitButtonText();
+
+    try {
+      const resp = await fetch("/api/leaderboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: this.lbMeta.clientId,
+          name,
+          scores: this.scores,
+        }),
+      });
+
+      if (resp.status === 404 || resp.status === 503) {
+        this._setLbFeedback(dict.leaderboardErrOffline, true);
+        return;
+      }
+      if (resp.status === 429) {
+        this._setLbFeedback(dict.leaderboardErrRateLimit);
+        return;
+      }
+
+      const result = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        if (result.error === "ZERO_SCORE") {
+          this._setLbFeedback(dict.leaderboardErrZero);
+        } else if (result.error === "INVALID_NAME") {
+          this._setLbFeedback(dict.leaderboardErrName);
+        } else {
+          this._setLbFeedback(dict.leaderboardErrGeneric);
+        }
+        return;
+      }
+
+      this.lbMeta.nickname = name;
+      this.lbMeta.submitted = true;
+      this._saveLbMeta();
+
+      const rank = result?.me?.rank || 1;
+      this._showToast(dict.leaderboardSuccessToast.replace("{rank}", String(rank)));
+      await this._fetchLeaderboard(true);
+    } catch {
+      this._setLbFeedback(dict.leaderboardErrGeneric);
+    } finally {
+      this.lbSubmitting = false;
+      this.els.btnLbSubmit.disabled = false;
+      this._updateLbSubmitButtonText();
+    }
   }
 
   _showToast(msg) {

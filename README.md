@@ -20,6 +20,12 @@ python -m http.server 18080 --bind 127.0.0.1
 ## 部署到 Vercel
 直接导入 GitHub 仓库到 Vercel 即可，无需配置构建命令（Framework Preset 选择 `Other`，Output Directory 留空 `.`）。
 
+### 启用轻量公共排行榜（Vercel + Upstash Redis 免费额度）
+项目已内置 `api/leaderboard.js`（零依赖 Serverless Function），只需在 Vercel 控制台绑定免费的 Upstash Redis 即可启用：
+1. 打开 Vercel 对应项目 → 顶部进入 **Storage** → 点击 **Create Database** → 选择 **Upstash**（**Upstash for Redis**，选择 Free 免费计划，区域选离你最近的如 Tokyo / Singapore）。
+2. 创建并关联到当前项目后，Vercel 会自动注入 `UPSTASH_REDIS_REST_URL` 与 `UPSTASH_REDIS_REST_TOKEN`（或 `KV_REST_API_URL` / `KV_REST_API_TOKEN`）环境变量。
+3. 在 **Deployments** 页面点击一次 **Redeploy**，即可在页面右上角使用「排行榜」上传与查看排名。
+
 ## 数据来源与致谢
 - 行政区域矢量轮廓：国土交通省「国土数値情報（行政区域データ N03）」，经 [smartnews-smri/japan-topography](https://github.com/smartnews-smri/japan-topography) 简化处理。
 - 自治体假名与代码参考：[code4fukui/localgovjp](https://github.com/code4fukui/localgovjp)。

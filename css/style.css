@@ -1478,6 +1478,262 @@ html, body {
   color: #ffffff;
 }
 
+/* Leaderboard Button & Modal */
+.btn-leaderboard {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.btn-leaderboard:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+.lb-modal-card {
+  max-width: 560px;
+}
+
+.lb-header-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lb-total-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.lb-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lb-submit-card {
+  background: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lb-my-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.lb-my-score-label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.lb-my-score-value {
+  font-weight: 800;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-submit-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.lb-name-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lb-submit-btn {
+  flex-shrink: 0;
+  padding: 0 16px;
+}
+
+.lb-feedback {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 7px 10px;
+  line-height: 1.45;
+}
+
+.lb-feedback.is-info {
+  color: #0369a1;
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.lb-my-rank-banner {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e40af;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.lb-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lb-list-subtitle {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-muted);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.lb-refresh-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.lb-list-wrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #ffffff;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.lb-status-box {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.lb-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  z-index: 1;
+}
+
+.lb-table tbody td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--text-main);
+  vertical-align: middle;
+}
+
+.lb-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.lb-table tbody tr.is-me {
+  background: #eff6ff;
+}
+
+.lb-col-rank {
+  width: 54px;
+  text-align: center !important;
+}
+
+.lb-col-visited {
+  width: 78px;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted) !important;
+}
+
+.lb-col-score {
+  width: 84px;
+  text-align: right !important;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  background: #f1f5f9;
+}
+
+.lb-rank-badge.rank-1 {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.lb-rank-badge.rank-2 {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.lb-rank-badge.rank-3 {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.lb-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.lb-me-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: #1d4ed8;
+  background: #dbeafe;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .lb-submit-form {
+    flex-direction: column;
+  }
+  .lb-submit-btn {
+    height: 36px;
+  }
+}
+
 @media (max-width: 960px) {
   .app-shell {
     height: auto;
