@@ -694,14 +694,21 @@ def main():
 
         # Compute area-weighted mainland label position for the prefecture
         excluded_ids = {"13421", "01695", "01696", "01697", "01698", "01699", "01700"}
-        pref_munis = [m for m in municipalities if m["pref"] == pref_code and m["id"] not in excluded_ids]
+        if pref_code == "13":
+            # Place Tokyo label at Tokyo 23 special wards center
+            pref_munis = [m for m in municipalities if m["pref"] == "13" and m["id"] <= "13123"]
+        elif pref_code == "46":
+            # Exclude distant southern islands (Amami/Tokara) so Kagoshima label sits on mainland
+            pref_munis = [m for m in municipalities if m["pref"] == "46" and m["id"] < "46500"]
+        else:
+            pref_munis = [m for m in municipalities if m["pref"] == pref_code and m["id"] not in excluded_ids]
         w_sum = 0.0
         wx = 0.0
         wy = 0.0
         for m in pref_munis:
             x0, y0, x1, y1 = m["bbox"]
             area = max(0.01, (x1 - x0) * (y1 - y0))
-            w = area ** 1.35
+            w = 1.0 if pref_code == "13" else (area ** 1.35)
             wx += ((x0 + x1) / 2.0) * w
             wy += ((y0 + y1) / 2.0) * w
             w_sum += w

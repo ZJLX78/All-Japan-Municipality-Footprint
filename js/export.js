@@ -76,10 +76,26 @@ export async function renderShareCardPng({
       ? currentViewBox
       : { x: 0, y: 0, w: data.meta.width, h: data.meta.height };
 
+  const landBaseSvg = data.prefectures
+    .map((p) => `<path d="${p.d}" fill="#ffffff" stroke="none"/>`)
+    .join("");
+
+  const compactPrefs = new Set(["11", "13", "14", "25", "27", "29", "37", "41"]);
+  const prefLabelsSvg = data.prefectures
+    .filter((p) => Array.isArray(p.labelPos))
+    .map((p) => {
+      const fs = p.code === "01" ? 13 : compactPrefs.has(p.code) ? 6.2 : 8.5;
+      const name = p[lang] || p.ja;
+      return `<text x="${p.labelPos[0]}" y="${p.labelPos[1]}" font-family="${FONT}" font-size="${fs}" font-weight="700" fill="rgba(51, 65, 85, 0.52)" text-anchor="middle" dominant-baseline="central">${escapeXml(
+        name
+      )}</text>`;
+    })
+    .join("");
+
   const muniPathsSvg = data.municipalities
     .map((m) => {
       const lvl = scores[m.id] || 0;
-      const fill = (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
+      const fill = lvl === 0 ? "transparent" : (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
       return `<path d="${m.d}" fill="${fill}" stroke="#94a3b8" stroke-width="0.55" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
     })
     .join("");
@@ -158,6 +174,8 @@ export async function renderShareCardPng({
     <text x="820" y="878" font-family="${FONT}" font-size="13" font-weight="700" fill="#475569">${escapeXml(
       dict.ogasawaraInset
     )}</text>
+    ${landBaseSvg}
+    ${prefLabelsSvg}
     ${muniPathsSvg}
     ${prefPathsSvg}
   </svg>

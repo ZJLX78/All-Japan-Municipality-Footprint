@@ -9,6 +9,7 @@ export class JapanMap {
   constructor({
     svgEl,
     stageEl,
+    landBaseLayerEl,
     muniLayerEl,
     prefLayerEl,
     shinkansenLayerEl,
@@ -20,6 +21,7 @@ export class JapanMap {
   }) {
     this.svg = svgEl;
     this.stage = stageEl;
+    this.landBaseLayer = landBaseLayerEl;
     this.muniLayer = muniLayerEl;
     this.prefLayer = prefLayerEl;
     this.shinkansenLayer = shinkansenLayerEl;
@@ -54,16 +56,23 @@ export class JapanMap {
       path.setAttribute("class", "muni-path");
       path.dataset.id = m.id;
       const lvl = scores[m.id] || 0;
-      path.style.fill = (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
+      path.style.fill = lvl === 0 ? "transparent" : (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
       this.muniEls.set(m.id, path);
       muniFrag.appendChild(path);
     }
     this.muniLayer.replaceChildren(muniFrag);
 
+    const landFrag = document.createDocumentFragment();
     const prefFrag = document.createDocumentFragment();
     const labelFrag = document.createDocumentFragment();
     for (const p of data.prefectures) {
       this.prefByCode.set(p.code, p);
+      if (this.landBaseLayer) {
+        const land = document.createElementNS(SVG_NS, "path");
+        land.setAttribute("d", p.d);
+        land.setAttribute("class", "land-base-path");
+        landFrag.appendChild(land);
+      }
       const path = document.createElementNS(SVG_NS, "path");
       path.setAttribute("d", p.d);
       path.setAttribute("class", "pref-path");
@@ -81,11 +90,13 @@ export class JapanMap {
         labelFrag.appendChild(text);
       }
     }
+    this.landBaseLayer?.replaceChildren(landFrag);
     this.prefLayer.replaceChildren(prefFrag);
     this.prefLabelLayer?.replaceChildren(labelFrag);
 
     if (this.shinkansenLayer && Array.isArray(data.shinkansen)) {
-      const shFrag = document.createDocumentFragment();
+      const shBaseFrag = document.createDocumentFragment();
+      const shDashFrag = document.createDocumentFragment();
       for (const line of data.shinkansen) {
         const base = document.createElementNS(SVG_NS, "path");
         base.setAttribute("d", line.d);
@@ -93,9 +104,10 @@ export class JapanMap {
         const dash = document.createElementNS(SVG_NS, "path");
         dash.setAttribute("d", line.d);
         dash.setAttribute("class", "shinkansen-dash");
-        shFrag.append(base, dash);
+        shBaseFrag.appendChild(base);
+        shDashFrag.appendChild(dash);
       }
-      this.shinkansenLayer.replaceChildren(shFrag);
+      this.shinkansenLayer.replaceChildren(shBaseFrag, shDashFrag);
     }
 
     this._applyViewBox();
@@ -116,14 +128,13 @@ export class JapanMap {
   updateMunicipalityColor(id, level) {
     const el = this.muniEls.get(id);
     if (!el) return;
-    const cfg = LEVEL_MAP[level] || LEVEL_MAP[0];
-    el.style.fill = cfg.color;
+    el.style.fill = level === 0 ? "transparent" : (LEVEL_MAP[level] || LEVEL_MAP[0]).color;
   }
 
   updateAllColors(scores) {
     for (const [id, el] of this.muniEls.entries()) {
       const lvl = scores[id] || 0;
-      el.style.fill = (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
+      el.style.fill = lvl === 0 ? "transparent" : (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
     }
   }
 

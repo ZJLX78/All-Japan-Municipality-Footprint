@@ -360,6 +360,7 @@ html, body {
   stroke-width: 0.55;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+  pointer-events: all;
   cursor: pointer;
   transition: fill 0.14s ease;
 }
@@ -411,9 +412,18 @@ html, body {
   border: 1px solid rgba(13, 148, 136, 0.7);
 }
 
+.land-base-path {
+  fill: #ffffff;
+  stroke: none;
+}
+
+.shinkansen-layer {
+  opacity: 0.52;
+}
+
 .shinkansen-base {
   fill: none;
-  stroke: rgba(13, 148, 136, 0.58);
+  stroke: #0d9488;
   stroke-width: 3;
   stroke-linecap: butt;
   stroke-linejoin: round;
@@ -422,7 +432,7 @@ html, body {
 
 .shinkansen-dash {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.88);
+  stroke: #ffffff;
   stroke-width: 1.5;
   stroke-dasharray: 6 6;
   stroke-linecap: butt;
@@ -431,14 +441,10 @@ html, body {
 }
 
 .pref-bg-label {
-  fill: rgba(51, 65, 85, 0.42);
+  fill: rgba(51, 65, 85, 0.22);
   font-weight: 700;
   text-anchor: middle;
   dominant-baseline: central;
-  paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.72);
-  stroke-width: 1.8px;
-  stroke-linejoin: round;
   user-select: none;
   pointer-events: none;
 }

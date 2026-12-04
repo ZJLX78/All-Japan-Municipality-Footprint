@@ -52,6 +52,7 @@ class App {
       mapStage: document.getElementById("mapStage"),
       loadingOverlay: document.getElementById("loadingOverlay"),
       japanSvg: document.getElementById("japanSvg"),
+      landBaseLayer: document.getElementById("landBaseLayer"),
       muniLayer: document.getElementById("muniLayer"),
       prefLayer: document.getElementById("prefLayer"),
       shinkansenLayer: document.getElementById("shinkansenLayer"),
@@ -153,6 +154,7 @@ class App {
     this.map = new JapanMap({
       svgEl: this.els.japanSvg,
       stageEl: this.els.mapStage,
+      landBaseLayerEl: this.els.landBaseLayer,
       muniLayerEl: this.els.muniLayer,
       prefLayerEl: this.els.prefLayer,
       shinkansenLayerEl: this.els.shinkansenLayer,

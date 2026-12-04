@@ -98,17 +98,20 @@
                 <text id="labelOgasawaraInset" x="820" y="878" class="inset-label">小笠原群岛</text>
               </g>
 
-              <!-- Municipalities Fill Layer -->
+              <!-- Landmass Base Layer (solid white so unvisited areas stay white above watermark labels) -->
+              <g id="landBaseLayer" pointer-events="none"></g>
+
+              <!-- Prefecture Background Labels Layer (below colored municipalities) -->
+              <g id="prefLabelLayer" pointer-events="none"></g>
+
+              <!-- Municipalities Fill Layer (unvisited is transparent; visited 1-5 is opaque on top) -->
               <g id="muniLayer"></g>
 
               <!-- Prefecture Borders Overlay Layer -->
               <g id="prefLayer" pointer-events="none"></g>
 
-              <!-- Shinkansen Railway Overlay Layer -->
-              <g id="shinkansenLayer" pointer-events="none"></g>
-
-              <!-- Prefecture Background Labels Layer -->
-              <g id="prefLabelLayer" pointer-events="none"></g>
+              <!-- Shinkansen Railway Overlay Layer (group opacity avoids overlap darkening) -->
+              <g id="shinkansenLayer" class="shinkansen-layer" pointer-events="none"></g>
 
               <!-- Active / Hover Highlight Overlay -->
               <g id="highlightLayer" pointer-events="none">
