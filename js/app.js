@@ -1,6 +1,7 @@
 import { I18N, LEVELS, LEVEL_MAP, REGIONS } from "./i18n.js";
 import { JapanMap } from "./map.js";
 import { buildExportJsonPayload, parseImportedJson, renderShareCardPng } from "./export.js";
+import { FootprintImportController } from "./footprint-ui.js";
 
 const STORAGE_KEY = "japan_city_map_state_v1";
 const LB_STORAGE_KEY = "japan_city_map_lb_v1";
@@ -44,6 +45,7 @@ class App {
       langButtons: Array.from(document.querySelectorAll(".lang-btn")),
       btnLeaderboard: document.getElementById("btnLeaderboard"),
       btnExportPng: document.getElementById("btnExportPng"),
+      btnImportFootprint: document.getElementById("btnImportFootprint"),
       btnExportJson: document.getElementById("btnExportJson"),
       btnImportJson: document.getElementById("btnImportJson"),
       fileImportInput: document.getElementById("fileImportInput"),
@@ -206,6 +208,20 @@ class App {
     this.map.render(this.data, this.scores, this.lang);
     this.map.setShinkansenVisible(this.showShinkansen);
     this.els.loadingOverlay.classList.add("hidden");
+
+    this.footprintUI = new FootprintImportController({
+      getAppContext: () => ({
+        data: this.data,
+        muniById: this.muniById,
+        prefByCode: this.prefByCode,
+        lang: this.lang,
+        dict: this._t(),
+        muniName: (m) => this._muniName(m),
+        prefName: (p) => this._prefName(p),
+      }),
+      onApply: (payload) => this._applyFootprintScores(payload),
+    });
+
     this._applyLanguage();
   }
 
@@ -279,7 +295,11 @@ class App {
       });
     }
 
-    // JSON Export & Import & Clear
+    // JSON Export & Import & Clear & Footprint Import
+    this.els.btnImportFootprint.addEventListener("click", () => {
+      this._closePopover();
+      this.footprintUI?.open();
+    });
     this.els.btnExportJson.addEventListener("click", () => this._exportJson());
     this.els.btnImportJson.addEventListener("click", () => this.els.fileImportInput.click());
     this.els.fileImportInput.addEventListener("change", (e) => this._importJsonFile(e));
@@ -325,6 +345,7 @@ class App {
         this._closePopover();
         this._closeExportModal();
         this._closeLeaderboardModal();
+        this.footprintUI?.close();
         return;
       }
       if (/^[0-5]$/.test(e.key)) {
@@ -395,6 +416,7 @@ class App {
       this._updateLbMyScoreSummary();
       if (this.lbData) this._renderLeaderboardData(this.lbData);
     }
+    this.footprintUI?.refreshLanguage();
   }
 
   _setMode(mode) {
@@ -970,6 +992,58 @@ class App {
       }
     };
     reader.readAsText(file);
+  }
+
+  _applyFootprintScores({ levelsById, mergeMode = "higher" }) {
+    if (!this.data || !levelsById) return;
+    let added = 0;
+    let upgraded = 0;
+    let affected = 0;
+
+    if (mergeMode === "replace") {
+      this.scores = {};
+    }
+
+    for (const [id, lvl] of Object.entries(levelsById)) {
+      if (!this.muniById.has(id)) continue;
+      const n = Number(lvl);
+      if (!Number.isInteger(n) || n < 1 || n > 5) continue;
+
+      const prev = this.scores[id] || 0;
+      if (mergeMode === "emptyOnly") {
+        if (prev === 0) {
+          this.scores[id] = n;
+          added++;
+          affected++;
+        }
+      } else if (mergeMode === "replace") {
+        this.scores[id] = n;
+        added++;
+        affected++;
+      } else {
+        // Smart merge: keep higher level
+        if (prev === 0) {
+          this.scores[id] = n;
+          added++;
+          affected++;
+        } else if (n > prev) {
+          this.scores[id] = n;
+          upgraded++;
+          affected++;
+        }
+      }
+    }
+
+    this._saveState();
+    this.map.updateAllColors(this.scores);
+    this._renderStats();
+    this._renderBrowser();
+    this._showToast(
+      this._t()
+        .fpImportSuccess.replace("{count}", String(affected))
+        .replace("{added}", String(added))
+        .replace("{upgraded}", String(upgraded))
+    );
   }
 
   _clearAll() {
