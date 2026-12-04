@@ -351,7 +351,11 @@ export class FootprintImportController {
         return;
       }
 
-      if (!this.analysis.hasTimestamps) {
+      if (this.analysis.hasFwssData && !this.analysis.hasGpxCsvData) {
+        this._setMessage(dict.fpFwssOnlyNote, "warn");
+      } else if (this.analysis.hasFwssData && this.analysis.hasGpxCsvData) {
+        this._setMessage(dict.fpFwssMixedNote, "warn");
+      } else if (this.analysis.hasGpxCsvData && !this.analysis.hasTimestamps) {
         this._setMessage(dict.fpNoTimestampWarn, "warn");
       } else {
         this._setMessage("");
@@ -365,6 +369,10 @@ export class FootprintImportController {
     const { dict } = this.getAppContext();
     if (code === "CSV_NO_COORDS") return dict.fpErrCsvNoCoords;
     if (code === "CSV_EMPTY") return dict.fpErrCsvEmpty;
+    if (code === "FWSS_INVALID_ZIP" || code === "FWSS_INVALID_TILE_PAYLOAD") {
+      return dict.fpErrFwssInvalid;
+    }
+    if (code === "FWSS_NO_TILES") return dict.fpErrFwssNoTiles;
     return dict.fpErrGeneric.replace("{detail}", String(code || ""));
   }
 
@@ -415,17 +423,30 @@ export class FootprintImportController {
       if (rep) {
         const sub = document.createElement("div");
         sub.className = "fp-file-chip-sub";
-        let subText = dict.fpFileSummary
-          .replace("{total}", rep.totalPoints.toLocaleString())
-          .replace("{jp}", rep.japanPoints.toLocaleString());
-        if (rep.columnSummary) {
-          subText +=
-            " · " +
-            dict.fpFileColumns
-              .replace("{lat}", rep.columnSummary.lat)
-              .replace("{lon}", rep.columnSummary.lon);
+        if (rep.format === "fwss") {
+          sub.textContent = dict.fpFileFwssSummary
+            .replace("{total}", (rep.totalTiles || 0).toLocaleString())
+            .replace("{jp}", (rep.japanTiles || 0).toLocaleString())
+            .replace("{munis}", (rep.matchedMunis || 0).toLocaleString());
+        } else {
+          let subText = dict.fpFileSummary
+            .replace("{total}", (rep.totalPoints || 0).toLocaleString())
+            .replace("{jp}", (rep.japanPoints || 0).toLocaleString());
+          if (rep.columnSummary) {
+            if (rep.columnSummary.combined) {
+              subText +=
+                " · " +
+                dict.fpFileColumnsCombined.replace("{coord}", rep.columnSummary.combined);
+            } else {
+              subText +=
+                " · " +
+                dict.fpFileColumns
+                  .replace("{lat}", rep.columnSummary.lat)
+                  .replace("{lon}", rep.columnSummary.lon);
+            }
+          }
+          sub.textContent = subText;
         }
-        sub.textContent = subText;
         chip.appendChild(sub);
       }
 
@@ -474,6 +495,8 @@ export class FootprintImportController {
           .replace("{days}", String(item.distinctDays));
       case "flight":
         return dict.fpReasonFlight.replace("{pts}", item.flightPoints.toLocaleString());
+      case "fwss":
+        return dict.fpReasonFwss.replace("{px}", (item.fwssPixels || 0).toLocaleString());
       case "noTimeHigh":
       case "noTimeMid":
       case "noTimeLow":

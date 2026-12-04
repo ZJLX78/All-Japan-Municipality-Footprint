@@ -6,6 +6,7 @@ import {
   detectCsvSchema,
   analyzeJapanPoints,
 } from "./footprint-core.js";
+import { isZipBuffer, parseFwssArchive } from "./fwss-parser.js";
 
 const CHUNK_SIZE = 4 * 1024 * 1024; // 4 MB streaming chunks
 
@@ -22,7 +23,7 @@ function detectEncoding(bytes) {
     return "utf-16be";
   }
   try {
-    // Validate sample as strict UTF-8 (trim up to 3 trailing bytes in case sample sliced mid-char)
+    // Validate sample as strict UTF-8 (trim up to 4 trailing bytes in case sample sliced mid-char)
     const checkLen = bytes.length > 16 ? bytes.length - 4 : bytes.length;
     new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, checkLen));
     return "utf-8";
@@ -44,7 +45,11 @@ function detectEncoding(bytes) {
   }
 }
 
-function sniffFormat(fileName, sampleText) {
+function sniffFormat(fileName, sampleBytes, sampleText) {
+  const lower = String(fileName || "").toLowerCase();
+  if (isZipBuffer(sampleBytes) || lower.endsWith(".fwss")) {
+    return "fwss";
+  }
   const head = sampleText.slice(0, 1024).trimStart();
   if (
     head.startsWith("<?xml") ||
@@ -55,7 +60,6 @@ function sniffFormat(fileName, sampleText) {
   ) {
     return "gpx";
   }
-  const lower = String(fileName || "").toLowerCase();
   if (lower.endsWith(".gpx") || lower.endsWith(".xml")) return "gpx";
   return "csv";
 }
@@ -85,19 +89,65 @@ self.onmessage = async (event) => {
       let processedBytesAll = 0;
 
       const pointBuf = new JapanPointBuffer();
+      const fwssMuniPixels = new Map();
       const fileReports = [];
 
       for (let fi = 0; fi < files.length; fi++) {
         const file = files[fi];
         const fileSize = file.size || 0;
 
-        // Read small head sample to detect encoding, format, and CSV schema
+        // Read small head sample to detect binary ZIP/FWSS vs GPX vs CSV
         const sampleLen = Math.min(fileSize, 65536);
         const sampleBuf = await file.slice(0, sampleLen).arrayBuffer();
         const sampleBytes = new Uint8Array(sampleBuf);
+        const isZip = isZipBuffer(sampleBytes) || String(file.name || "").toLowerCase().endsWith(".fwss");
+
+        if (isZip) {
+          self.postMessage({
+            type: "progress",
+            jobId,
+            stage: "parsing",
+            fileName: file.name,
+            fileIndex: fi + 1,
+            fileCount: files.length,
+            percent: Math.min(82, Math.round(((processedBytesAll + fileSize * 0.2) / totalBytesAll) * 82)),
+          });
+
+          const fullBuf = await file.arrayBuffer();
+          const fwssRes = await parseFwssArchive(fullBuf, spatialIndex, (ratio) => {
+            const overallRatio = (processedBytesAll + fileSize * (0.2 + ratio * 0.8)) / totalBytesAll;
+            self.postMessage({
+              type: "progress",
+              jobId,
+              stage: "parsing",
+              fileName: file.name,
+              fileIndex: fi + 1,
+              fileCount: files.length,
+              percent: Math.min(82, Math.round(overallRatio * 82)),
+            });
+          });
+
+          for (const [mid, px] of fwssRes.muniPixels.entries()) {
+            fwssMuniPixels.set(mid, (fwssMuniPixels.get(mid) || 0) + px);
+          }
+
+          processedBytesAll += fileSize;
+          fileReports.push({
+            name: file.name,
+            size: fileSize,
+            format: "fwss",
+            appHint: "FWSS",
+            totalTiles: fwssRes.totalTiles,
+            japanTiles: fwssRes.japanTiles,
+            japanPixels: fwssRes.japanPixels,
+            matchedMunis: fwssRes.muniPixels.size,
+          });
+          continue;
+        }
+
         const encoding = detectEncoding(sampleBytes);
         const sampleText = new TextDecoder(encoding).decode(sampleBytes);
-        const format = sniffFormat(file.name, sampleText);
+        const format = sniffFormat(file.name, sampleBytes, sampleText);
 
         let parser;
         if (format === "gpx") {
@@ -152,14 +202,19 @@ self.onmessage = async (event) => {
         percent: 84,
       });
 
-      const analysis = analyzeJapanPoints(pointBuf, spatialIndex, (ratio) => {
-        self.postMessage({
-          type: "progress",
-          jobId,
-          stage: "matching",
-          percent: Math.min(99, 84 + Math.round(ratio * 15)),
-        });
-      });
+      const analysis = analyzeJapanPoints(
+        pointBuf,
+        spatialIndex,
+        (ratio) => {
+          self.postMessage({
+            type: "progress",
+            jobId,
+            stage: "matching",
+            percent: Math.min(99, 84 + Math.round(ratio * 15)),
+          });
+        },
+        fwssMuniPixels
+      );
 
       const elapsedMs = Math.round(performance.now() - tStart);
 

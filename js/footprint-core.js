@@ -470,14 +470,29 @@ export function parseFlexibleTimestamp(raw) {
   if (c0 >= 48 && c0 <= 57) {
     // Pure number (integer or float)
     let isNum = true;
+    let hasDot = false;
     for (let i = 1; i < s.length; i++) {
       const c = s.charCodeAt(i);
-      if ((c < 48 || c > 57) && c !== 46) {
+      if (c === 46) {
+        hasDot = true;
+      } else if (c < 48 || c > 57) {
         isNum = false;
         break;
       }
     }
     if (isNum) {
+      // Compact 14-digit YYYYMMDDHHmmss (e.g., 20240201172941) used by some GPS loggers
+      if (!hasDot && s.length === 14) {
+        const yr = parseInt(s.slice(0, 4), 10);
+        const mo = parseInt(s.slice(4, 6), 10);
+        const dy = parseInt(s.slice(6, 8), 10);
+        const hr = parseInt(s.slice(8, 10), 10);
+        const mi = parseInt(s.slice(10, 12), 10);
+        const sc = parseInt(s.slice(12, 14), 10);
+        if (yr >= 1970 && yr <= 2099 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && hr <= 23 && mi <= 59 && sc <= 59) {
+          return Date.UTC(yr, mo - 1, dy, hr, mi, sc) * 0.001;
+        }
+      }
       const n = parseFloat(s);
       if (Number.isNaN(n)) return NaN;
       if (n > 1e16) return n * 1e-9; // nanoseconds
@@ -550,20 +565,27 @@ export class JapanPointBuffer {
 // --- High-Performance Streaming GPX Parser (Zero XML DOM!) ---
 
 function extractAttrFloat(tagStr, attrName) {
-  // Match attrName="value" or attrName='value'
-  let idx = tagStr.indexOf(attrName + "=");
+  // Match attrName="value" or attrName = 'value'
+  const len = tagStr.length;
+  const aLen = attrName.length;
+  let idx = tagStr.indexOf(attrName);
   while (idx >= 0) {
     if (idx === 0 || tagStr.charCodeAt(idx - 1) <= 32) {
-      let p = idx + attrName.length + 1;
-      const q = tagStr.charCodeAt(p);
-      if (q === 34 || q === 39) {
+      let p = idx + aLen;
+      while (p < len && tagStr.charCodeAt(p) <= 32) p++;
+      if (p < len && tagStr.charCodeAt(p) === 61) { // '='
         p++;
-        const end = tagStr.indexOf(q === 34 ? '"' : "'", p);
-        if (end > p) return parseFloat(tagStr.slice(p, end));
+        while (p < len && tagStr.charCodeAt(p) <= 32) p++;
+        const q = tagStr.charCodeAt(p);
+        if (q === 34 || q === 39) {
+          p++;
+          const end = tagStr.indexOf(q === 34 ? '"' : "'", p);
+          if (end > p) return parseFloat(tagStr.slice(p, end));
+        }
+        return NaN;
       }
-      return NaN;
     }
-    idx = tagStr.indexOf(attrName + "=", idx + 1);
+    idx = tagStr.indexOf(attrName, idx + 1);
   }
   return NaN;
 }
@@ -734,7 +756,7 @@ export class GpxStreamParser {
     }
     return {
       format: "gpx",
-      appHint: this.creator || "GPX",
+      appHint: "GPX",
       totalPoints: this.totalPoints,
       japanPoints: this.japanPoints,
     };
@@ -805,21 +827,25 @@ function detectDelimiter(sampleLines) {
 
 const COL_PATTERNS = {
   lat: [
-    { re: /^(wgs84?lat|latitude|lat|纬度|緯度|gpslat|gpslatitude)$/, score: 100 },
-    { re: /^(latdeg|latdegree|startlat|locationlat|coordlat|pointlat)$/, score: 85 },
+    { re: /^(wgs84?lat|latitude|lat|纬度|緯度|gpslat|gpslatitude|positionlat)$/, score: 100 },
+    { re: /^(latdeg|latdegree|startlat|locationlat|coordlat|pointlat|geolat)$/, score: 85 },
     { re: /(latitude|纬度|緯度)/, score: 75 },
     { re: /(^lat$|lat$)/, score: 65 },
   ],
   lon: [
-    { re: /^(wgs84?lon|wgs84?lng|longitude|lon|lng|long|经度|経度|gpslon|gpslng|gpslongitude)$/, score: 100 },
-    { re: /^(londeg|lngdeg|startlon|locationlon|coordlon|pointlon)$/, score: 85 },
+    { re: /^(wgs84?lon|wgs84?lng|longitude|lon|lng|long|经度|経度|gpslon|gpslng|gpslongitude|positionlong|positionlon)$/, score: 100 },
+    { re: /^(londeg|lngdeg|longdeg|startlon|locationlon|coordlon|pointlon|geolon|geolng)$/, score: 85 },
     { re: /(longitude|经度|経度)/, score: 75 },
-    { re: /(^lon$|^lng$|lon$|lng$)/, score: 65 },
+    { re: /(^lon$|^lng$|^long$|lon$|lng$|long$)/, score: 65 },
+  ],
+  combinedCoord: [
+    { re: /^(lonlat|latlon|latlng|lnglat|coordinates|coordinate|coord|location|wkt|geom|geometry|point|经纬度|緯度経度)$/, score: 90 },
   ],
   time: [
-    { re: /^(timestamp|datatime|datetime|gpstime|utctime|utc|time|recordedat|createdat|时间|时间戳|日時|時刻|記録日時)$/, score: 100 },
-    { re: /^(timems|timesec|epoch|ts|unixtime|locatetime|locationtime|fixtime|dateandtime)$/, score: 90 },
-    { re: /(timestamp|datetime|datatime|时间|日時|時刻)/, score: 75 },
+    { re: /^(timestamp|geotime|datatime|datetime|fixtime|isotst|tst|gpstime|utctime|utc|time|recordedat|createdat|时间|时间戳|日時|時刻|記録日時)$/, score: 100 },
+    { re: /^(devicetime|timems|timesec|epoch|ts|unixtime|locatetime|locationtime|pointtime|loctime|recordtime|tracktime|localtimestamp|starttime|dateandtime)$/, score: 90 },
+    { re: /^(servertime|updatetime|collecttime|ctime)$/, score: 80 },
+    { re: /(timestamp|datetime|datatime|geotime|时间|日時|時刻)/, score: 75 },
     { re: /(time|date)/, score: 50 },
   ],
   dateOnly: [
@@ -829,16 +855,16 @@ const COL_PATTERNS = {
     { re: /^(time|clock|时间|時刻)$/, score: 85 },
   ],
   speed: [
-    { re: /^(speed|spd|velocity|vel|speedms|speedmps|速度)$/, score: 100 },
-    { re: /^(speedkmh|speedkph|kmh|kph)$/, score: 95 },
+    { re: /^(speed|spd|velocity|vel|speedms|speedmps|enhancedspeed|速度)$/, score: 100 },
+    { re: /^(speedkmh|speedkph|kmh|kph|speedmph|speedknots)$/, score: 95 },
     { re: /(speed|velocity|速度)/, score: 70 },
   ],
   alt: [
-    { re: /^(altitude|alt|elevation|ele|height|海拔|高度|標高)$/, score: 100 },
+    { re: /^(altitude|alt|elevation|ele|height|enhancedaltitude|altitudem|elevationm|altm|elem|海拔|高度|標高)$/, score: 100 },
     { re: /(altitude|elevation|海拔|標高)/, score: 75 },
   ],
   acc: [
-    { re: /^(accuracy|hacc|horizontalaccuracy|gpsaccuracy|acc|precision|精度|水平精度)$/, score: 100 },
+    { re: /^(accuracy|hacc|horizontalaccuracy|gpsaccuracy|accuracym|acc|precision|精度|水平精度)$/, score: 100 },
     { re: /(accuracy|hacc|精度)/, score: 75 },
   ],
 };
@@ -849,10 +875,13 @@ function matchHeaderScore(normName, field) {
   if ((field === "lat" || field === "lon") && /(gcj|bd09|baidu|mars|amap)/.test(normName)) {
     penalty = 20;
   }
+  if (field === "lon" && /(along|belong|prolong|oblong)/.test(normName)) {
+    return 0;
+  }
   if (field === "acc" && /(vertical|vacc|altitude)/.test(normName)) {
     return 0;
   }
-  if (field === "time" && /(vertical|zone|offset|duration|elapsed|spent|stay)/.test(normName)) {
+  if (field === "time" && /(vertical|zone|offset|duration|elapsed|spent|stay|daytime|grouptime)/.test(normName)) {
     return 0;
   }
   const pats = COL_PATTERNS[field];
@@ -862,6 +891,41 @@ function matchHeaderScore(normName, field) {
     }
   }
   return 0;
+}
+
+/**
+ * Parse a single combined coordinate string such as:
+ * - WKT: "POINT(139.7671 35.6812)" or "POINT Z (139.7671 35.6812 15)"
+ * - Pair: "35.6812,139.7671" or "139.7671 35.6812"
+ * Returns [lat, lon] or null.
+ */
+function parseCombinedCoord(raw, preferLonFirst = false) {
+  if (!raw) return null;
+  const s = raw.trim();
+  if (!s) return null;
+
+  // WKT POINT(lon lat [z])
+  if (s.charCodeAt(0) === 80 || s.charCodeAt(0) === 112) {
+    const m = s.match(/^point(?:\s+[zm]{1,2})?\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)/i);
+    if (m) {
+      const lon = parseFloat(m[1]);
+      const lat = parseFloat(m[2]);
+      if (!Number.isNaN(lat) && !Number.isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        return [lat, lon];
+      }
+    }
+  }
+
+  // Generic pair: "a,b" or "a b" or "a/b"
+  const m = s.match(/^([-+]?\d+(?:\.\d+)?)\s*[,/\s]\s*([-+]?\d+(?:\.\d+)?)$/);
+  if (!m) return null;
+  const a = parseFloat(m[1]);
+  const b = parseFloat(m[2]);
+  if (Number.isNaN(a) || Number.isNaN(b)) return null;
+
+  if (Math.abs(a) > 90 && Math.abs(b) <= 90) return [b, a]; // a is clearly lon
+  if (Math.abs(b) > 90 && Math.abs(a) <= 90) return [a, b]; // b is clearly lon
+  return preferLonFirst ? [b, a] : [a, b];
 }
 
 /**
@@ -897,6 +961,8 @@ export function detectCsvSchema(sampleText) {
   const cols = {
     lat: -1,
     lon: -1,
+    combinedCoord: -1,
+    combinedPreferLonFirst: false,
     time: -1,
     dateOnly: -1,
     timeOnly: -1,
@@ -907,7 +973,7 @@ export function detectCsvSchema(sampleText) {
 
   if (hasHeader) {
     const normHeaders = headers.map(normalizeColName);
-    for (const field of ["lat", "lon", "time", "speed", "alt", "acc"]) {
+    for (const field of ["lat", "lon", "combinedCoord", "time", "speed", "alt", "acc"]) {
       let bestIdx = -1;
       let bestSc = 0;
       for (let i = 0; i < normHeaders.length; i++) {
@@ -918,6 +984,10 @@ export function detectCsvSchema(sampleText) {
         }
       }
       cols[field] = bestIdx;
+    }
+    if (cols.combinedCoord >= 0) {
+      const hNorm = normHeaders[cols.combinedCoord];
+      cols.combinedPreferLonFirst = /(lonlat|lnglat|wkt|geom|point)/.test(hNorm);
     }
 
     // Check split date + time columns (e.g., "date" + "time")
@@ -1057,11 +1127,38 @@ export function detectCsvSchema(sampleText) {
     cols.lon = bestLon;
   }
 
+  // Fallback for combined coordinate column (e.g., WKT POINT(lon lat) or "lat,lon")
+  if (cols.lat < 0 || cols.lon < 0) {
+    const nRows = Math.max(1, dataRows.length);
+    if (cols.combinedCoord < 0) {
+      for (let c = 0; c < numCols; c++) {
+        if (c === cols.time || c === cols.dateOnly || c === cols.timeOnly) continue;
+        let hits = 0;
+        for (let r = 0; r < dataRows.length; r++) {
+          if (parseCombinedCoord(dataRows[r][c], false)) hits++;
+        }
+        if (hits >= Math.max(1, Math.ceil(nRows * 0.7))) {
+          cols.combinedCoord = c;
+          break;
+        }
+      }
+    } else {
+      // Verify the header-matched combinedCoord column actually parses as coordinates
+      let hits = 0;
+      for (let r = 0; r < dataRows.length; r++) {
+        if (parseCombinedCoord(dataRows[r][cols.combinedCoord], cols.combinedPreferLonFirst)) hits++;
+      }
+      if (hits === 0) cols.combinedCoord = -1;
+    }
+  } else {
+    cols.combinedCoord = -1;
+  }
+
   // Fallback for timestamp if still missing
   if (cols.time < 0 && cols.dateOnly < 0) {
     const nRows = Math.max(1, dataRows.length);
     for (const st of sampleStats) {
-      if (st.c === cols.lat || st.c === cols.lon) continue;
+      if (st.c === cols.lat || st.c === cols.lon || st.c === cols.combinedCoord) continue;
       if (st.validTs >= nRows * 0.7) {
         cols.time = st.c;
         break;
@@ -1069,34 +1166,22 @@ export function detectCsvSchema(sampleText) {
     }
   }
 
-  if (cols.lat < 0 || cols.lon < 0) {
+  if ((cols.lat < 0 || cols.lon < 0) && cols.combinedCoord < 0) {
     throw new Error("CSV_NO_COORDS");
   }
 
-  // Speed unit detection (km/h -> multiply by 1/3.6)
+  // Speed unit detection (km/h -> 1/3.6, mph -> 0.44704, knots -> 0.514444)
   let speedScale = 1.0;
   if (cols.speed >= 0 && hasHeader) {
     const h = headers[cols.speed].toLowerCase();
-    if (h.includes("km") || h.includes("kph")) {
+    const normSet = new Set(headers.map(normalizeColName));
+    if (h.includes("km") || h.includes("kph") || (normalizeColName(h) === "vel" && (normSet.has("tst") || normSet.has("isotst")))) {
       speedScale = 1 / 3.6;
     } else if (h.includes("mph")) {
       speedScale = 0.44704;
+    } else if (h.includes("knot") || h.includes("kt")) {
+      speedScale = 0.514444;
     }
-  }
-
-  // Detect known footprint app signature for friendly UI badge
-  const normSet = new Set(headers.map(normalizeColName));
-  let appHint = "CSV";
-  if (normSet.has("datatime") && normSet.has("loctype") && normSet.has("steptype")) {
-    appHint = "一生足迹 (Footprint)";
-  } else if (
-    normSet.has("timestamp") &&
-    normSet.has("verticalaccuracy") &&
-    normSet.has("param1")
-  ) {
-    appHint = "人生点点 (Dots of Life)";
-  } else if (normSet.has("hdop") || normSet.has("satellites")) {
-    appHint = "GPS Logger CSV";
   }
 
   return {
@@ -1105,10 +1190,11 @@ export function detectCsvSchema(sampleText) {
     headers,
     cols,
     speedScale,
-    appHint,
+    appHint: "CSV",
     columnSummary: {
-      lat: headers[cols.lat],
-      lon: headers[cols.lon],
+      lat: cols.combinedCoord >= 0 ? headers[cols.combinedCoord] : headers[cols.lat],
+      lon: cols.combinedCoord >= 0 ? headers[cols.combinedCoord] : headers[cols.lon],
+      combined: cols.combinedCoord >= 0 ? headers[cols.combinedCoord] : null,
       time:
         cols.dateOnly >= 0
           ? `${headers[cols.dateOnly]} + ${headers[cols.timeOnly]}`
@@ -1135,6 +1221,8 @@ export class CsvStreamParser {
     const c = schema.cols;
     this.cLat = c.lat;
     this.cLon = c.lon;
+    this.cCombined = c.combinedCoord;
+    this.combinedPreferLonFirst = Boolean(c.combinedPreferLonFirst);
     this.cTime = c.time;
     this.cDateOnly = c.dateOnly;
     this.cTimeOnly = c.timeOnly;
@@ -1154,8 +1242,17 @@ export class CsvStreamParser {
     }
 
     const parts = splitCsvLine(trimmed, this.delim);
-    const lat = parseFloat(parts[this.cLat]);
-    const lon = parseFloat(parts[this.cLon]);
+    let lat = NaN;
+    let lon = NaN;
+    if (this.cCombined >= 0) {
+      const pair = parseCombinedCoord(parts[this.cCombined], this.combinedPreferLonFirst);
+      if (!pair) return;
+      lat = pair[0];
+      lon = pair[1];
+    } else {
+      lat = parseFloat(parts[this.cLat]);
+      lon = parseFloat(parts[this.cLon]);
+    }
     if (Number.isNaN(lat) || Number.isNaN(lon)) return;
 
     this.totalPoints++;
@@ -1256,6 +1353,7 @@ function getOrCreateMuniMetric(map, id) {
       id,
       groundPoints: 0,
       flightPoints: 0,
+      fwssPixels: 0,
       visits: 0,
       slowSecTotal: 0,
       maxVisitSlowSec: 0,
@@ -1272,13 +1370,13 @@ function getOrCreateMuniMetric(map, id) {
 }
 
 /**
- * Analyze collected Japan GPS points using the spatial index and produce compact
- * per-municipality behavioral summaries that can be instantaneously re-classified
- * under any rule preset or threshold without re-parsing files!
+ * Analyze collected Japan GPS points (and optional FWSS revealed municipality pixels)
+ * using the spatial index and produce compact per-municipality behavioral summaries
+ * that can be instantaneously re-classified under any rule preset or threshold.
  */
-export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null) {
+export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null, fwssMuniPixels = null) {
   const n = pointBuf.len;
-  const hasTimestamps = pointBuf.validTsCount >= Math.max(1, n * 0.5);
+  const hasTimestamps = n > 0 && pointBuf.validTsCount >= Math.max(1, n * 0.5);
 
   // 1. Filter bad accuracy (> 500m) and sort by timestamp if timestamps exist
   const indices = new Int32Array(n);
@@ -1526,6 +1624,19 @@ export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null) {
     for (let d = d0; d <= d1; d++) m.daysSet.add(d);
   }
 
+  // 5.5 Merge Fog of World (.fwss) revealed coverage (no timestamps — geographic presence only)
+  let fwssMatchedMunis = 0;
+  let fwssTotalPixels = 0;
+  if (fwssMuniPixels && fwssMuniPixels.size > 0) {
+    for (const [mid, px] of fwssMuniPixels.entries()) {
+      if (px <= 0) continue;
+      const m = getOrCreateMuniMetric(metricsMap, mid);
+      m.fwssPixels += px;
+      fwssMatchedMunis++;
+      fwssTotalPixels += px;
+    }
+  }
+
   // 6. Serialize compact plain objects for Worker postMessage transfer
   const municipalities = [];
   for (const m of metricsMap.values()) {
@@ -1549,6 +1660,7 @@ export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null) {
       id: m.id,
       groundPoints: m.groundPoints,
       flightPoints: m.flightPoints,
+      fwssPixels: m.fwssPixels,
       visits: m.visits,
       distinctDays: m.daysSet.size,
       activeDays,
@@ -1564,6 +1676,8 @@ export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null) {
 
   return {
     hasTimestamps,
+    hasGpxCsvData: n > 0,
+    hasFwssData: fwssMatchedMunis > 0,
     stats: {
       japanPointsRaw: n,
       droppedBadAcc,
@@ -1571,6 +1685,8 @@ export function analyzeJapanPoints(pointBuf, spatialIndex, onProgress = null) {
       groundMatched,
       flightMatched,
       unmatchedGround,
+      fwssMatchedMunis,
+      fwssTotalPixels,
     },
     municipalities,
   };
@@ -1623,9 +1739,10 @@ export function classifyMunicipalities(analysis, customRules = {}) {
   for (let i = 0; i < analysis.municipalities.length; i++) {
     const m = analysis.municipalities[i];
     const hasGround = m.groundPoints > 0;
+    const hasFwss = (m.fwssPixels || 0) > 0;
     const hasFlight = m.flightPoints > 0;
 
-    if (!hasGround && (rules.ignoreFlights || !hasFlight)) {
+    if (!hasGround && !hasFwss && (rules.ignoreFlights || !hasFlight)) {
       continue;
     }
 
@@ -1634,9 +1751,15 @@ export function classifyMunicipalities(analysis, customRules = {}) {
     let reasonKey = "passed";
 
     if (!hasGround) {
-      // Flight-only municipality
-      level = 1;
-      reasonKey = "flight";
+      if (hasFwss) {
+        // Fog of World (.fwss) stores 1-bit revealed geography without timestamps -> strictly Level 1 (Passed)
+        level = 1;
+        reasonKey = "fwss";
+      } else {
+        // Flight-only municipality
+        level = 1;
+        reasonKey = "flight";
+      }
     } else if (!analysis.hasTimestamps) {
       // Timestamp-free fallback: use point density heuristics
       if (m.groundPoints >= 150) {
@@ -1696,16 +1819,18 @@ export function classifyMunicipalities(analysis, customRules = {}) {
       totalSlowMin: m.totalSlowMin,
       groundPoints: m.groundPoints,
       flightPoints: m.flightPoints,
+      fwssPixels: m.fwssPixels || 0,
       visits: m.visits,
     });
   }
 
-  // Sort by level desc, then nights desc, then totalSlowMin desc
+  // Sort by level desc, then nights desc, then totalSlowMin desc, then groundPoints/fwssPixels desc
   results.sort((a, b) => {
     if (b.level !== a.level) return b.level - a.level;
     if (b.nights !== a.nights) return b.nights - a.nights;
     if (b.totalSlowMin !== a.totalSlowMin) return b.totalSlowMin - a.totalSlowMin;
-    return b.groundPoints - a.groundPoints;
+    if (b.groundPoints !== a.groundPoints) return b.groundPoints - a.groundPoints;
+    return b.fwssPixels - a.fwssPixels;
   });
 
   return {

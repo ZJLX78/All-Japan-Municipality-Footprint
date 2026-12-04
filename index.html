@@ -351,12 +351,12 @@
     </div>
   </div>
 
-  <!-- GPX / CSV Footprint Import Modal -->
+  <!-- GPX / CSV / FWSS Footprint Import Modal -->
   <div id="footprintModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card fp-modal-card">
       <div class="modal-header">
         <div class="fp-header-title-wrap">
-          <h2 id="fpModalTitle" class="modal-title" data-i18n="fpModalTitle">导入 GPS 足迹 (GPX / CSV)</h2>
+          <h2 id="fpModalTitle" class="modal-title" data-i18n="fpModalTitle">导入 GPS 足迹 (GPX / CSV / FWSS)</h2>
           <span class="fp-privacy-badge" data-i18n="fpPrivacyBadge">纯本地浏览器解析 · 轨迹不上传服务器</span>
         </div>
         <button type="button" id="btnCloseFpModal" class="popover-close" aria-label="Close">×</button>
@@ -365,10 +365,10 @@
       <div class="modal-body fp-modal-body">
         <!-- Dropzone -->
         <div id="fpDropzone" class="fp-dropzone" tabindex="0" role="button">
-          <input id="fpFileInput" type="file" accept=".gpx,.csv,.tsv,.txt,.xml,application/gpx+xml,text/csv" multiple hidden />
+          <input id="fpFileInput" type="file" accept=".gpx,.csv,.tsv,.txt,.xml,.fwss,.zip,application/gpx+xml,text/csv" multiple hidden />
           <svg class="fp-drop-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <div class="fp-drop-title" data-i18n="fpDropTitle">点击选择或拖拽 GPX / CSV 文件到此处</div>
-          <div class="fp-drop-hint" data-i18n="fpDropHint">支持多文件合并导入 · 自动识别人生点点、一生足迹及常见足迹 App 的 CSV / GPX 格式</div>
+          <div class="fp-drop-title" data-i18n="fpDropTitle">点击选择或拖拽 GPX / CSV / FWSS 文件到此处</div>
+          <div class="fp-drop-hint" data-i18n="fpDropHint">支持多文件合并导入 · 自动识别常见足迹 App 导出的 GPX / CSV 及 .fwss 快照文件</div>
         </div>
 
         <!-- Compact file bar when files are loaded -->
