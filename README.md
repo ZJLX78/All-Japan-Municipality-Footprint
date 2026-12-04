@@ -1,1 +1,25 @@
-# All-Japan-Municipality-Footprint
+# 日本市区町村制霸地图 | Japan Municipality Footprint Map
+
+一个受 [JapanEx 日本制县传说](https://zhung.com.tw/japanex/) 启发、精确到日本**市区町村**级别（共 1,747 个基础行政区，含市、东京 23 特别区及町/村，20 个政令指定都市不拆分区）的纯前端交互式旅行足迹地图。
+
+## 功能特点
+- **6 级评分色块体系**：居住过（5 分）、住宿过（4 分）、游玩过（3 分）、休息过（2 分）、路过（1 分）、没去过（0 分），总分按全部市区町村得分之和实时统计。
+- **可缩放交互地图**：支持鼠标滚轮缩放、拖拽平移、按都道府县下钻聚焦；冲绳县与小笠原群岛采用标准地图小窗（Inset）布局。
+- **双模式标注**：支持「点选打分（键盘 0–5）」与「画笔涂色」快速批量标注。
+- **动态统计面板**：地图右上角实时悬浮总分与已标注区域数，底部实时展示 6 档统计卡片，右侧边栏支持都道府县浏览、全字段搜索及「已标注统计」分组清单。
+- **三语即时切换**：支持简体中文、日本語、English 切换，界面文案与地名同步更新。
+- **数据备份与分享**：支持本地 `localStorage` 自动保存、JSON 导入/导出，以及一键生成 1800×2160 高清 PNG 足迹分享卡片。
+
+## 本地运行
+本项目为纯静态网页（HTML / CSS / ES Modules），无需构建步骤，使用任意静态 HTTP 服务器即可运行（Windows 可直接运行 `start.ps1`）：
+
+```powershell
+python -m http.server 18080 --bind 127.0.0.1
+```
+
+## 部署到 Vercel
+直接导入 GitHub 仓库到 Vercel 即可，无需配置构建命令（Framework Preset 选择 `Other`，Output Directory 留空 `.`）。
+
+## 数据来源与致谢
+- 行政区域矢量轮廓：国土交通省「国土数値情報（行政区域データ N03）」，经 [smartnews-smri/japan-topography](https://github.com/smartnews-smri/japan-topography) 简化处理。
+- 自治体假名与代码参考：[code4fukui/localgovjp](https://github.com/code4fukui/localgovjp)。

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日本市区町村制霸地图 | Japan Municipality Map</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-badge" aria-hidden="true">JP</div>
+        <div class="title-wrap">
+          <span id="appNameLabel" class="app-subtitle">日本市区町村制霸地图</span>
+          <input
+            id="mapTitleInput"
+            class="map-title-input"
+            type="text"
+            maxlength="48"
+            value="我的日本市区町村足迹"
+            title="点击修改地图标题"
+          />
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language switch">
+          <button type="button" class="lang-btn active" data-lang="zh">简</button>
+          <button type="button" class="lang-btn" data-lang="ja">日</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+
+        <button type="button" id="btnExportPng" class="btn btn-primary">
+          <span class="btn-icon">🖼</span>
+          <span data-i18n="exportPng">导出图片</span>
+        </button>
+        <button type="button" id="btnExportJson" class="btn btn-secondary">
+          <span data-i18n="exportJson">导出 JSON</span>
+        </button>
+        <button type="button" id="btnImportJson" class="btn btn-secondary">
+          <span data-i18n="importJson">导入 JSON</span>
+        </button>
+        <input id="fileImportInput" type="file" accept=".json,application/json" hidden />
+        <button type="button" id="btnClearAll" class="btn btn-ghost-danger">
+          <span data-i18n="clearAll">清空</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Map Viewport Panel -->
+      <section class="map-panel">
+        <!-- Legend + Mode Bar -->
+        <div class="map-toolbar">
+          <div class="mode-switch" role="group" aria-label="Interaction mode">
+            <button type="button" id="btnModeSelect" class="mode-btn active" data-mode="select">
+              <span data-i18n="modeSelect">点选打分</span>
+            </button>
+            <button type="button" id="btnModeBrush" class="mode-btn" data-mode="brush">
+              <span data-i18n="modeBrush">画笔涂色</span>
+            </button>
+          </div>
+
+          <div id="legendBar" class="legend-bar"></div>
+        </div>
+
+        <div id="modeHintBar" class="mode-hint-bar"></div>
+
+        <!-- SVG Map Container -->
+        <div id="mapStage" class="map-stage">
+          <div id="loadingOverlay" class="loading-overlay">
+            <div class="spinner"></div>
+            <span>Loading Japan Map (1,747 municipalities)...</span>
+          </div>
+
+          <svg
+            id="japanSvg"
+            class="japan-svg"
+            viewBox="0 0 1000 1050"
+            preserveAspectRatio="xMidYMid meet"
+            aria-label="Interactive Japan Municipality Map"
+          >
+            <g id="mapViewport">
+              <!-- Inset Frame Backgrounds -->
+              <g id="insetLayer" class="inset-layer">
+                <rect x="24" y="24" width="320" height="210" rx="8" class="inset-box" />
+                <text id="labelOkinawaInset" x="34" y="44" class="inset-label">冲绳县</text>
+
+                <rect x="810" y="860" width="166" height="166" rx="8" class="inset-box" />
+                <text id="labelOgasawaraInset" x="820" y="878" class="inset-label">小笠原群岛</text>
+              </g>
+
+              <!-- Municipalities Fill Layer -->
+              <g id="muniLayer"></g>
+
+              <!-- Prefecture Borders Overlay Layer -->
+              <g id="prefLayer" pointer-events="none"></g>
+
+              <!-- Active / Hover Highlight Overlay -->
+              <g id="highlightLayer" pointer-events="none">
+                <path id="hoverHighlight" class="hover-highlight" d="" />
+                <path id="selectedHighlight" class="selected-highlight" d="" />
+              </g>
+            </g>
+          </svg>
+
+          <!-- Floating Breadcrumb -->
+          <div id="mapBreadcrumb" class="map-breadcrumb hidden">
+            <button type="button" id="btnBreadcrumbReset" class="breadcrumb-back"></button>
+            <span class="breadcrumb-sep">/</span>
+            <span id="breadcrumbPrefName" class="breadcrumb-current"></span>
+          </div>
+
+          <!-- Floating Live Score & Marked Regions HUD (like Export Card) -->
+          <div id="mapScoreHud" class="map-score-hud">
+            <div class="hud-card hud-card-dark">
+              <span class="hud-label" data-i18n="totalScore">总分</span>
+              <div class="hud-value-row">
+                <span id="hudTotalScore" class="hud-number">0</span>
+                <span id="hudScoreUnit" class="hud-unit">分</span>
+              </div>
+            </div>
+            <button type="button" id="btnHudMarked" class="hud-card hud-card-light" title="">
+              <span class="hud-label" data-i18n="markedRegions">已标注区域</span>
+              <div class="hud-value-row">
+                <span id="hudVisitedCount" class="hud-number">0</span>
+                <span id="hudVisitedTotal" class="hud-unit">/ 1,747</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Zoom Controls -->
+          <div class="zoom-controls">
+            <button type="button" id="btnZoomIn" class="zoom-btn" title="Zoom in">+</button>
+            <button type="button" id="btnZoomOut" class="zoom-btn" title="Zoom out">−</button>
+            <button type="button" id="btnResetView" class="zoom-btn zoom-reset" data-i18n="resetView">全国总览</button>
+          </div>
+
+          <!-- Hover Tooltip -->
+          <div id="mapTooltip" class="map-tooltip hidden" role="status"></div>
+
+          <!-- Level Picker Popover (Select Mode) -->
+          <div id="levelPopover" class="level-popover hidden" role="dialog" aria-modal="false">
+            <div class="popover-header">
+              <div>
+                <div id="popoverTitle" class="popover-title"></div>
+                <div id="popoverSubtitle" class="popover-subtitle"></div>
+              </div>
+              <button type="button" id="btnClosePopover" class="popover-close" aria-label="Close">×</button>
+            </div>
+            <div id="popoverLevels" class="popover-levels"></div>
+            <div class="popover-footer">
+              <button type="button" id="btnPopoverFocusPref" class="popover-focus-btn"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Live 6-Tier Summary Bar (mirrors Export Card) -->
+        <div id="bottomStatsBar" class="bottom-stats-bar"></div>
+      </section>
+
+      <!-- Right Sidebar: Stats, Search & Prefecture Browser -->
+      <aside class="sidebar">
+        <!-- Score Summary Card -->
+        <div class="stats-card">
+          <div class="stats-main">
+            <div class="stat-block">
+              <span class="stat-label" data-i18n="totalScore">总分</span>
+              <div class="stat-value-row">
+                <span id="totalScoreValue" class="stat-big-number">0</span>
+                <span id="maxScoreLabel" class="stat-sub"></span>
+              </div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-block">
+              <span class="stat-label" data-i18n="visitedCount">已踏足</span>
+              <div class="stat-value-row">
+                <span id="visitedCountValue" class="stat-big-number">0</span>
+                <span id="totalCountLabel" class="stat-sub">/ 1,747</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div id="visitedProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="tierCountsGrid" class="tier-counts-grid"></div>
+        </div>
+
+        <!-- Search Box -->
+        <div class="search-box">
+          <input
+            id="searchInput"
+            class="search-input"
+            type="search"
+            autocomplete="off"
+            placeholder="搜索市区町村 / 都道府县..."
+          />
+        </div>
+
+        <!-- Sidebar View Tabs -->
+        <div id="sidebarTabs" class="sidebar-tabs">
+          <button type="button" id="btnTabPrefs" class="sidebar-tab active" data-tab="prefs">
+            <span data-i18n="tabPrefectures">都道府县</span>
+          </button>
+          <button type="button" id="btnTabMarked" class="sidebar-tab" data-tab="marked">
+            <span id="tabMarkedLabel">已标注统计 (0)</span>
+          </button>
+        </div>
+
+        <!-- List Panel (Search Results / Prefecture List / Prefecture Drilldown / Marked List) -->
+        <div class="browser-panel">
+          <div id="browserHeader" class="browser-header hidden">
+            <button type="button" id="btnBackPrefs" class="back-btn"></button>
+            <div id="browserHeaderTitle" class="browser-header-title"></div>
+          </div>
+
+          <div id="muniFilterBar" class="filter-bar hidden">
+            <button type="button" class="filter-chip active" data-filter="all" data-i18n="filterAll">全部</button>
+            <button type="button" class="filter-chip" data-filter="visited" data-i18n="filterVisited">已去过</button>
+            <button type="button" class="filter-chip" data-filter="unvisited" data-i18n="filterUnvisited">未去过</button>
+          </div>
+
+          <div id="browserBody" class="browser-body"></div>
+        </div>
+
+        <footer class="sidebar-footer">
+          <span id="dataCreditLabel"></span>
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <!-- PNG Export Modal -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exportModalTitle" class="modal-title">导出足迹地图图片 (PNG)</h2>
+        <button type="button" id="btnCloseExportModal" class="popover-close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="exportTitleInput" id="exportTitleLabel" class="form-label">图片标题</label>
+          <input id="exportTitleInput" type="text" class="form-input" maxlength="48" />
+        </div>
+        <div class="form-row">
+          <span id="exportScopeLabel" class="form-label">导出范围</span>
+          <div class="scope-options">
+            <label class="scope-option">
+              <input type="radio" name="exportScope" value="full" checked />
+              <span id="exportScopeFullLabel">全国分享卡片（含统计与图例）</span>
+            </label>
+            <label class="scope-option">
+              <input type="radio" name="exportScope" value="current" />
+              <span id="exportScopeCurrentLabel">当前地图视图</span>
+            </label>
+          </div>
+        </div>
+        <div class="preview-box">
+          <div id="exportPreviewStatus" class="preview-status hidden"></div>
+          <img id="exportPreviewImg" class="export-preview-img" alt="Export preview" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnCancelExport" class="btn btn-secondary" data-i18n="cancel">取消</button>
+        <button type="button" id="btnDownloadPng" class="btn btn-primary" data-i18n="exportDownload">下载 PNG 图片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
