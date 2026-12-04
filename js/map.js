@@ -3,12 +3,16 @@ import { LEVEL_MAP } from "./i18n.js";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DEFAULT_VB = { x: 0, y: 0, w: 1000, h: 1050 };
 
+const COMPACT_PREFS = new Set(["11", "13", "14", "25", "27", "29", "37", "41"]);
+
 export class JapanMap {
   constructor({
     svgEl,
     stageEl,
     muniLayerEl,
     prefLayerEl,
+    shinkansenLayerEl,
+    prefLabelLayerEl,
     hoverHighlightEl,
     selectedHighlightEl,
     onHover,
@@ -18,6 +22,8 @@ export class JapanMap {
     this.stage = stageEl;
     this.muniLayer = muniLayerEl;
     this.prefLayer = prefLayerEl;
+    this.shinkansenLayer = shinkansenLayerEl;
+    this.prefLabelLayer = prefLabelLayerEl;
     this.hoverHighlight = hoverHighlightEl;
     this.selectedHighlight = selectedHighlightEl;
     this.onHover = onHover;
@@ -33,11 +39,12 @@ export class JapanMap {
     this.muniEls = new Map();
     this.muniById = new Map();
     this.prefByCode = new Map();
+    this.prefLabelEls = new Map();
 
     this._bindInteractions();
   }
 
-  render(data, scores) {
+  render(data, scores, lang = "zh") {
     this.meta = data.meta;
     const muniFrag = document.createDocumentFragment();
     for (const m of data.municipalities) {
@@ -54,15 +61,56 @@ export class JapanMap {
     this.muniLayer.replaceChildren(muniFrag);
 
     const prefFrag = document.createDocumentFragment();
+    const labelFrag = document.createDocumentFragment();
     for (const p of data.prefectures) {
       this.prefByCode.set(p.code, p);
       const path = document.createElementNS(SVG_NS, "path");
       path.setAttribute("d", p.d);
       path.setAttribute("class", "pref-path");
       prefFrag.appendChild(path);
+
+      if (p.labelPos && this.prefLabelLayer) {
+        const text = document.createElementNS(SVG_NS, "text");
+        text.setAttribute("x", String(p.labelPos[0]));
+        text.setAttribute("y", String(p.labelPos[1]));
+        text.setAttribute("class", "pref-bg-label");
+        const fontSize = p.code === "01" ? 13 : COMPACT_PREFS.has(p.code) ? 6.2 : 8.5;
+        text.style.fontSize = `${fontSize}px`;
+        text.textContent = p[lang] || p.ja;
+        this.prefLabelEls.set(p.code, text);
+        labelFrag.appendChild(text);
+      }
     }
     this.prefLayer.replaceChildren(prefFrag);
+    this.prefLabelLayer?.replaceChildren(labelFrag);
+
+    if (this.shinkansenLayer && Array.isArray(data.shinkansen)) {
+      const shFrag = document.createDocumentFragment();
+      for (const line of data.shinkansen) {
+        const base = document.createElementNS(SVG_NS, "path");
+        base.setAttribute("d", line.d);
+        base.setAttribute("class", "shinkansen-base");
+        const dash = document.createElementNS(SVG_NS, "path");
+        dash.setAttribute("d", line.d);
+        dash.setAttribute("class", "shinkansen-dash");
+        shFrag.append(base, dash);
+      }
+      this.shinkansenLayer.replaceChildren(shFrag);
+    }
+
     this._applyViewBox();
+  }
+
+  updatePrefLabels(lang) {
+    for (const [code, el] of this.prefLabelEls.entries()) {
+      const p = this.prefByCode.get(code);
+      if (p) el.textContent = p[lang] || p.ja;
+    }
+  }
+
+  setShinkansenVisible(visible) {
+    if (!this.shinkansenLayer) return;
+    this.shinkansenLayer.style.display = visible ? "" : "none";
   }
 
   updateMunicipalityColor(id, level) {

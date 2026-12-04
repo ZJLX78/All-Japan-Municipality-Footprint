@@ -7,7 +7,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RAW_TOPO = ROOT / "data" / "raw_n03_s0010.json"
 LOCALGOV = ROOT / "data" / "localgovjp.json"
+SHINKANSEN_GEO = ROOT / "data" / "trainrouter_routes.geojson"
 OUT_JSON = ROOT / "assets" / "japan-municipalities.json"
+
+SHINKANSEN_META = {
+    "tokaido-shinkansen": ("東海道新幹線", "东海道新干线", "Tokaido Shinkansen"),
+    "sanyo-shinkansen": ("山陽新幹線", "山阳新干线", "Sanyo Shinkansen"),
+    "kyushu-shinkansen": ("九州新幹線", "九州新干线", "Kyushu Shinkansen"),
+    "nishi-kyushu-shinkansen": ("西九州新幹線", "西九州新干线", "Nishi-Kyushu Shinkansen"),
+    "tohoku-hokkaido-shinkansen": ("東北・北海道新幹線", "东北·北海道新干线", "Tohoku & Hokkaido Shinkansen"),
+    "joetsu-shinkansen": ("上越新幹線", "上越新干线", "Joetsu Shinkansen"),
+    "hokuriku-shinkansen": ("北陸新幹線", "北陆新干线", "Hokuriku Shinkansen"),
+    "akita-shinkansen": ("秋田新幹線", "秋田新干线", "Akita Shinkansen"),
+    "yamagata-shinkansen": ("山形新幹線", "山形新干线", "Yamagata Shinkansen"),
+}
 
 # 47 Prefectures metadata: code, ja, zh, en, region_key
 PREFECTURES = [
@@ -679,6 +692,25 @@ def main():
             proj = project_okinawa if pref_code == "47" else project_main
             pref_d, _ = rings_to_svg_path(rings, proj)
 
+        # Compute area-weighted mainland label position for the prefecture
+        excluded_ids = {"13421", "01695", "01696", "01697", "01698", "01699", "01700"}
+        pref_munis = [m for m in municipalities if m["pref"] == pref_code and m["id"] not in excluded_ids]
+        w_sum = 0.0
+        wx = 0.0
+        wy = 0.0
+        for m in pref_munis:
+            x0, y0, x1, y1 = m["bbox"]
+            area = max(0.01, (x1 - x0) * (y1 - y0))
+            w = area ** 1.35
+            wx += ((x0 + x1) / 2.0) * w
+            wy += ((y0 + y1) / 2.0) * w
+            w_sum += w
+        if w_sum > 0:
+            label_pos = [round(wx / w_sum, 1), round(wy / w_sum, 1)]
+        else:
+            pb = pref_bboxes[pref_code]
+            label_pos = [round((pb[0] + pb[2]) / 2.0, 1), round((pb[1] + pb[3]) / 2.0, 1)]
+
         prefectures_out.append({
             "code": pref_code,
             "region": region,
@@ -686,8 +718,40 @@ def main():
             "zh": pref_zh,
             "en": pref_en,
             "bbox": pref_bboxes[pref_code],
+            "labelPos": label_pos,
             "d": pref_d,
         })
+
+    # Build Shinkansen routes projected to main Japan SVG coordinates
+    shinkansen_out = []
+    if SHINKANSEN_GEO.exists():
+        with open(SHINKANSEN_GEO, encoding="utf-8") as f:
+            routes_geo = json.load(f)
+        for feat in routes_geo["features"]:
+            rid = feat["properties"].get("id", "")
+            if rid not in SHINKANSEN_META:
+                continue
+            g = feat["geometry"]
+            lines = [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]
+            parts = []
+            for line in lines:
+                pts = []
+                for lon, lat in line:
+                    px, py = project_main(lon, lat)
+                    rx, ry = round(px, 1), round(py, 1)
+                    if not pts or pts[-1] != (rx, ry):
+                        pts.append((rx, ry))
+                if len(pts) >= 2:
+                    parts.append("M" + " ".join(f"{x},{y}" for x, y in pts))
+            if parts:
+                ja_r, zh_r, en_r = SHINKANSEN_META[rid]
+                shinkansen_out.append({
+                    "id": rid,
+                    "ja": ja_r,
+                    "zh": zh_r,
+                    "en": en_r,
+                    "d": " ".join(parts),
+                })
 
     output = {
         "meta": {
@@ -702,6 +766,7 @@ def main():
         },
         "prefectures": prefectures_out,
         "municipalities": municipalities,
+        "shinkansen": shinkansen_out,
     }
 
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)

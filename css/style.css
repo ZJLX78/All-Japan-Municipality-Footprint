@@ -376,6 +376,73 @@ html, body {
   vector-effect: non-scaling-stroke;
 }
 
+.shinkansen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.shinkansen-toggle.active {
+  border-color: #0d9488;
+  color: #0f766e;
+  background: #f0fdfa;
+}
+
+.shinkansen-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    #0d9488 0 5px,
+    #ffffff 5px 9px
+  );
+  border: 1px solid rgba(13, 148, 136, 0.7);
+}
+
+.shinkansen-base {
+  fill: none;
+  stroke: rgba(13, 148, 136, 0.58);
+  stroke-width: 3;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.shinkansen-dash {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.88);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 6;
+  stroke-linecap: butt;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.pref-bg-label {
+  fill: rgba(51, 65, 85, 0.42);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 1.8px;
+  stroke-linejoin: round;
+  user-select: none;
+  pointer-events: none;
+}
+
 .hover-highlight {
   fill: rgba(15, 23, 42, 0.08);
   stroke: #0f172a;

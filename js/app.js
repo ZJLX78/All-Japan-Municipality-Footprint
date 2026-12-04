@@ -9,6 +9,7 @@ class App {
     this.lang = "zh";
     this.mode = "select"; // "select" | "brush"
     this.brushLevel = 4;
+    this.showShinkansen = true;
     this.scores = {}; // { [muniId]: 1..5 }
     this.customTitle = "";
     this.activePrefCode = null;
@@ -44,6 +45,7 @@ class App {
 
       btnModeSelect: document.getElementById("btnModeSelect"),
       btnModeBrush: document.getElementById("btnModeBrush"),
+      btnToggleShinkansen: document.getElementById("btnToggleShinkansen"),
       legendBar: document.getElementById("legendBar"),
       modeHintBar: document.getElementById("modeHintBar"),
 
@@ -52,6 +54,8 @@ class App {
       japanSvg: document.getElementById("japanSvg"),
       muniLayer: document.getElementById("muniLayer"),
       prefLayer: document.getElementById("prefLayer"),
+      shinkansenLayer: document.getElementById("shinkansenLayer"),
+      prefLabelLayer: document.getElementById("prefLabelLayer"),
       hoverHighlight: document.getElementById("hoverHighlight"),
       selectedHighlight: document.getElementById("selectedHighlight"),
       labelOkinawaInset: document.getElementById("labelOkinawaInset"),
@@ -151,6 +155,8 @@ class App {
       stageEl: this.els.mapStage,
       muniLayerEl: this.els.muniLayer,
       prefLayerEl: this.els.prefLayer,
+      shinkansenLayerEl: this.els.shinkansenLayer,
+      prefLabelLayerEl: this.els.prefLabelLayer,
       hoverHighlightEl: this.els.hoverHighlight,
       selectedHighlightEl: this.els.selectedHighlight,
       onHover: (id, pt) => this._handleMapHover(id, pt),
@@ -176,7 +182,8 @@ class App {
       }
     }
 
-    this.map.render(this.data, this.scores);
+    this.map.render(this.data, this.scores, this.lang);
+    this.map.setShinkansenVisible(this.showShinkansen);
     this.els.loadingOverlay.classList.add("hidden");
     this._applyLanguage();
   }
@@ -202,9 +209,15 @@ class App {
       this._saveState();
     });
 
-    // Interaction modes
+    // Interaction modes & Shinkansen overlay toggle
     this.els.btnModeSelect.addEventListener("click", () => this._setMode("select"));
     this.els.btnModeBrush.addEventListener("click", () => this._setMode("brush"));
+    this.els.btnToggleShinkansen.addEventListener("click", () => {
+      this.showShinkansen = !this.showShinkansen;
+      this.els.btnToggleShinkansen.classList.toggle("active", this.showShinkansen);
+      this.els.btnToggleShinkansen.setAttribute("aria-pressed", String(this.showShinkansen));
+      this.map?.setShinkansenVisible(this.showShinkansen);
+    });
 
     // Zoom & Reset
     this.els.btnZoomIn.addEventListener("click", () => this.map?.zoomBy(0.75));
@@ -335,6 +348,7 @@ class App {
     this._renderStats();
     this._updateBreadcrumb();
     this._renderBrowser();
+    this.map?.updatePrefLabels(this.lang);
     if (this.selectedMuniId && !this.els.levelPopover.classList.contains("hidden")) {
       this._renderPopoverContent(this.selectedMuniId);
     }
@@ -543,7 +557,9 @@ class App {
       return;
     }
     if (this.mode === "brush") {
-      this._setScore(id, this.brushLevel);
+      const current = this.scores[id] || 0;
+      const nextLevel = current === this.brushLevel ? 0 : this.brushLevel;
+      this._setScore(id, nextLevel);
       this.map.setSelectedHighlight(id);
       return;
     }

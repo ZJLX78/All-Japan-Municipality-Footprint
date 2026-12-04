@@ -64,6 +64,11 @@
             </button>
           </div>
 
+          <button type="button" id="btnToggleShinkansen" class="shinkansen-toggle active" aria-pressed="true">
+            <span class="shinkansen-swatch" aria-hidden="true"></span>
+            <span data-i18n="toggleShinkansen">新干线</span>
+          </button>
+
           <div id="legendBar" class="legend-bar"></div>
         </div>
 
@@ -98,6 +103,12 @@
 
               <!-- Prefecture Borders Overlay Layer -->
               <g id="prefLayer" pointer-events="none"></g>
+
+              <!-- Shinkansen Railway Overlay Layer -->
+              <g id="shinkansenLayer" pointer-events="none"></g>
+
+              <!-- Prefecture Background Labels Layer -->
+              <g id="prefLabelLayer" pointer-events="none"></g>
 
               <!-- Active / Hover Highlight Overlay -->
               <g id="highlightLayer" pointer-events="none">
