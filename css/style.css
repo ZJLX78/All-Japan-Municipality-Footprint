@@ -322,6 +322,7 @@ html, body {
   min-height: 0;
   overflow: hidden;
   user-select: none;
+  touch-action: none;
   cursor: grab;
 }
 
@@ -1410,6 +1411,20 @@ html, body {
     min-height: 100vh;
     overflow: auto;
   }
+  .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .map-title-input {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
   .workspace {
     flex-direction: column;
     overflow: visible;
@@ -1418,13 +1433,40 @@ html, body {
     height: 68vh;
     min-height: 460px;
   }
+  .map-score-hud {
+    top: 8px;
+    right: 8px;
+    gap: 5px;
+  }
+  .hud-card {
+    padding: 5px 9px;
+  }
+  .hud-number {
+    font-size: 16px;
+  }
   .bottom-stats-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px 10px;
   }
   .sidebar {
     width: 100%;
     border-left: none;
     border-top: 1px solid var(--border-subtle);
     height: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .level-popover {
+    position: fixed;
+    left: 12px !important;
+    right: 12px;
+    top: auto !important;
+    bottom: 12px;
+    width: auto;
+    max-height: 75vh;
+    overflow-y: auto;
+    z-index: 45;
   }
 }

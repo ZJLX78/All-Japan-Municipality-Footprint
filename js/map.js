@@ -225,6 +225,24 @@ export class JapanMap {
     this.animFrame = requestAnimationFrame(step);
   }
 
+  _clientToSvgOffset(clientX, clientY, vb) {
+    const rect = this.svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2, scale: 1 };
+    const scale = Math.max(vb.w / rect.width, vb.h / rect.height);
+    const renderedW = vb.w / scale;
+    const renderedH = vb.h / scale;
+    const padX = (rect.width - renderedW) / 2;
+    const padY = (rect.height - renderedH) / 2;
+    return {
+      x: vb.x + (clientX - rect.left - padX) * scale,
+      y: vb.y + (clientY - rect.top - padY) * scale,
+      scale,
+      padX,
+      padY,
+      rect,
+    };
+  }
+
   _bindInteractions() {
     this.stage.addEventListener(
       "wheel",
@@ -236,7 +254,22 @@ export class JapanMap {
       { passive: false }
     );
 
+    // Prevent iOS Safari native page pinch-zoom inside the map stage
+    for (const evtName of ["gesturestart", "gesturechange", "gestureend"]) {
+      this.stage.addEventListener(
+        evtName,
+        (e) => {
+          if (!e.target.closest?.(".zoom-controls, .level-popover, .map-breadcrumb")) {
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
+    }
+
+    // Mouse-only pointer pan & hover (touch is handled by dedicated touch events below)
     this.stage.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       if (e.button !== 0) return;
       if (e.target.closest(".zoom-controls, .level-popover, .map-breadcrumb")) return;
       if (this.animFrame) {
@@ -251,6 +284,7 @@ export class JapanMap {
     });
 
     window.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
       if (this.isPanning) {
         const dxPx = e.clientX - this.panStartClient.x;
         const dyPx = e.clientY - this.panStartClient.y;
@@ -260,7 +294,6 @@ export class JapanMap {
         if (this.panMoved) {
           const rect = this.svg.getBoundingClientRect();
           if (rect.width && rect.height) {
-            // Convert pixel delta into SVG viewBox delta accounting for preserveAspectRatio="xMidYMid meet"
             const scale = Math.max(this.panStartVb.w / rect.width, this.panStartVb.h / rect.height);
             this.vb = this._clampViewBox({
               x: this.panStartVb.x - dxPx * scale,
@@ -286,6 +319,7 @@ export class JapanMap {
     });
 
     window.addEventListener("pointerup", (e) => {
+      if (e.pointerType === "touch") return;
       if (!this.isPanning) return;
       this.isPanning = false;
       this.stage.classList.remove("panning");
@@ -303,5 +337,130 @@ export class JapanMap {
       this.setHoverHighlight(null);
       this.onHover?.(null, null);
     });
+
+    // Dedicated Touch Events for mobile 1-finger pan & 2-finger pinch-zoom
+    let isTouchPanning = false;
+    let touchMoved = false;
+    let touchStartClient = { x: 0, y: 0 };
+    let touchStartVb = { ...DEFAULT_VB };
+    let isPinching = false;
+    let wasPinching = false;
+    let pinchStartDist = 0;
+    let pinchStartVb = { ...DEFAULT_VB };
+    let pinchAnchorSvg = { x: 0, y: 0 };
+
+    const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const touchMid = (t1, t2) => ({
+      x: (t1.clientX + t2.clientX) / 2,
+      y: (t1.clientY + t2.clientY) / 2,
+    });
+
+    this.stage.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.target.closest?.(".zoom-controls, .level-popover, .map-breadcrumb")) return;
+        e.preventDefault();
+        if (this.animFrame) {
+          cancelAnimationFrame(this.animFrame);
+          this.animFrame = null;
+        }
+
+        if (e.touches.length >= 2) {
+          isTouchPanning = false;
+          isPinching = true;
+          wasPinching = true;
+          pinchStartDist = Math.max(10, touchDist(e.touches[0], e.touches[1]));
+          const mid = touchMid(e.touches[0], e.touches[1]);
+          pinchStartVb = { ...this.vb };
+          pinchAnchorSvg = this._clientToSvgOffset(mid.x, mid.y, pinchStartVb);
+        } else if (e.touches.length === 1) {
+          isPinching = false;
+          isTouchPanning = true;
+          touchMoved = false;
+          touchStartClient = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          touchStartVb = { ...this.vb };
+        }
+      },
+      { passive: false }
+    );
+
+    this.stage.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.target.closest?.(".zoom-controls, .level-popover, .map-breadcrumb")) return;
+        e.preventDefault();
+
+        if (e.touches.length >= 2 && isPinching) {
+          const dist = Math.max(10, touchDist(e.touches[0], e.touches[1]));
+          const mid = touchMid(e.touches[0], e.touches[1]);
+          const zoomRatio = pinchStartDist / dist;
+          const newW = Math.min(DEFAULT_VB.w * 1.25, Math.max(18, pinchStartVb.w * zoomRatio));
+          const newH = pinchStartVb.h * (newW / pinchStartVb.w);
+
+          const rect = this.svg.getBoundingClientRect();
+          if (rect.width && rect.height) {
+            const newScale = Math.max(newW / rect.width, newH / rect.height);
+            const padX = (rect.width - newW / newScale) / 2;
+            const padY = (rect.height - newH / newScale) / 2;
+            this.vb = this._clampViewBox({
+              x: pinchAnchorSvg.x - (mid.x - rect.left - padX) * newScale,
+              y: pinchAnchorSvg.y - (mid.y - rect.top - padY) * newScale,
+              w: newW,
+              h: newH,
+            });
+            this._applyViewBox();
+          }
+          return;
+        }
+
+        if (e.touches.length === 1 && isTouchPanning && !wasPinching) {
+          const dxPx = e.touches[0].clientX - touchStartClient.x;
+          const dyPx = e.touches[0].clientY - touchStartClient.y;
+          if (Math.hypot(dxPx, dyPx) > 6) {
+            touchMoved = true;
+          }
+          if (touchMoved) {
+            const rect = this.svg.getBoundingClientRect();
+            if (rect.width && rect.height) {
+              const scale = Math.max(touchStartVb.w / rect.width, touchStartVb.h / rect.height);
+              this.vb = this._clampViewBox({
+                x: touchStartVb.x - dxPx * scale,
+                y: touchStartVb.y - dyPx * scale,
+                w: touchStartVb.w,
+                h: touchStartVb.h,
+              });
+              this._applyViewBox();
+            }
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const endTouch = (e) => {
+      if (e.touches.length === 0) {
+        if (isTouchPanning && !touchMoved && !wasPinching && e.changedTouches.length === 1) {
+          const t = e.changedTouches[0];
+          const el = document.elementFromPoint(t.clientX, t.clientY);
+          const path = el?.closest?.(".muni-path");
+          if (path && this.stage.contains(path)) {
+            this.onSelect?.(path.dataset.id, { x: t.clientX, y: t.clientY });
+          } else if (!el?.closest?.(".level-popover")) {
+            this.onSelect?.(null, null);
+          }
+        }
+        isTouchPanning = false;
+        isPinching = false;
+        wasPinching = false;
+        touchMoved = false;
+      } else if (e.touches.length === 1) {
+        // One finger remains after pinching: do not accidentally tap or jump
+        isPinching = false;
+        isTouchPanning = false;
+      }
+    };
+
+    this.stage.addEventListener("touchend", endTouch, { passive: false });
+    this.stage.addEventListener("touchcancel", endTouch, { passive: false });
   }
 }
