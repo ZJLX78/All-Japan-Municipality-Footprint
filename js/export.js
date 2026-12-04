@@ -86,7 +86,7 @@ export async function renderShareCardPng({
     .map((p) => {
       const fs = p.code === "01" ? 13 : compactPrefs.has(p.code) ? 6.2 : 8.5;
       const name = p[lang] || p.ja;
-      return `<text x="${p.labelPos[0]}" y="${p.labelPos[1]}" font-family="${FONT}" font-size="${fs}" font-weight="700" fill="rgba(51, 65, 85, 0.52)" text-anchor="middle" dominant-baseline="central">${escapeXml(
+      return `<text x="${p.labelPos[0]}" y="${p.labelPos[1]}" font-family="${FONT}" font-size="${fs}" font-weight="800" fill="rgba(15, 23, 42, 0.78)" stroke="rgba(255, 255, 255, 0.72)" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke" text-anchor="middle" dominant-baseline="central">${escapeXml(
         name
       )}</text>`;
     })
@@ -96,14 +96,14 @@ export async function renderShareCardPng({
     .map((m) => {
       const lvl = scores[m.id] || 0;
       const fill = lvl === 0 ? "transparent" : (LEVEL_MAP[lvl] || LEVEL_MAP[0]).color;
-      return `<path d="${m.d}" fill="${fill}" stroke="#94a3b8" stroke-width="0.55" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+      return `<path d="${m.d}" fill="${fill}" stroke="#94a3b8" stroke-opacity="0.8" stroke-width="0.55" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
     })
     .join("");
 
   const prefPathsSvg = data.prefectures
     .map(
       (p) =>
-        `<path d="${p.d}" fill="none" stroke="#475569" stroke-width="1.25" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
+        `<path d="${p.d}" fill="none" stroke="#475569" stroke-opacity="0.8" stroke-width="1.25" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`
     )
     .join("");
 
@@ -175,9 +175,9 @@ export async function renderShareCardPng({
       dict.ogasawaraInset
     )}</text>
     ${landBaseSvg}
-    ${prefLabelsSvg}
     ${muniPathsSvg}
     ${prefPathsSvg}
+    ${prefLabelsSvg}
   </svg>
 
   <!-- Legend -->
